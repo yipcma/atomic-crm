@@ -1,9 +1,18 @@
+import { lazy, Suspense } from "react";
 import { useGetList } from "ra-core";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import type { Contact, ContactNote } from "../types";
 import { DashboardActivityLog } from "./DashboardActivityLog";
 import { DashboardStepper } from "./DashboardStepper";
-import { DealsChart } from "./DealsChart";
+
+// The charting library is ~220 kB and this is its only consumer. Loading it
+// lazily keeps it out of the initial bundle entirely: the mobile dashboard
+// never renders a chart, and even on desktop it is only needed once the
+// organization actually has deals.
+const DealsChart = lazy(() =>
+  import("./DealsChart").then((m) => ({ default: m.DealsChart })),
+);
 import { HotContacts } from "./HotContacts";
 import { MentionsList } from "./MentionsList";
 import { TasksList } from "./TasksList";
@@ -52,7 +61,11 @@ export const Dashboard = () => {
       </div>
       <div className="md:col-span-6">
         <div className="flex flex-col gap-6">
-          {totalDeal ? <DealsChart /> : null}
+          {totalDeal ? (
+            <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+              <DealsChart />
+            </Suspense>
+          ) : null}
           <MentionsList />
           <DashboardActivityLog />
         </div>

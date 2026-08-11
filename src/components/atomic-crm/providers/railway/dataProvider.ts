@@ -156,7 +156,9 @@ const baseDataProvider: DataProvider = {
   async getMany(resource, params) {
     const query = new URLSearchParams({
       filter: JSON.stringify({ id: params.ids }),
-      range: JSON.stringify([0, 10000]),
+      // Exactly the rows asked for -- the previous hardcoded 10000 was an
+      // arbitrary ceiling that both over-requested and could silently truncate.
+      range: JSON.stringify([0, Math.max(params.ids.length - 1, 0)]),
     });
     const { json } = await apiJson<any[]>(
       `/api/${resource}?${query.toString()}`,
@@ -199,12 +201,13 @@ const baseDataProvider: DataProvider = {
   },
 
   async updateMany(resource, params) {
-    await Promise.all(
-      params.ids.map((id) =>
-        apiJson(`/api/${resource}/${id}`, jsonRequest("PUT", params.data)),
-      ),
+    // One statement server-side. This used to fan out into a request and a
+    // transaction per id, so bulk-tagging 200 contacts meant 200 round trips.
+    const { json } = await apiJson<Identifier[]>(
+      `/api/${resource}`,
+      jsonRequest("PATCH", { ids: params.ids, data: params.data }),
     );
-    return { data: params.ids };
+    return { data: json };
   },
 
   async delete(resource, params) {
@@ -215,12 +218,11 @@ const baseDataProvider: DataProvider = {
   },
 
   async deleteMany(resource, params) {
-    await Promise.all(
-      params.ids.map((id) =>
-        apiJson(`/api/${resource}/${id}`, { method: "DELETE" }),
-      ),
+    const { json } = await apiJson<Identifier[]>(
+      `/api/${resource}`,
+      jsonRequest("DELETE", { ids: params.ids }),
     );
-    return { data: params.ids };
+    return { data: json };
   },
 };
 
@@ -357,27 +359,13 @@ const getDataProviderWithCustomMethods = () => ({
   },
 
   async unarchiveDeal(deal: Deal) {
-    const { data: deals } = await baseDataProvider.getList<Deal>("deals", {
-      filter: { stage: deal.stage },
-      pagination: { page: 1, perPage: 1000 },
-      sort: { field: "index", order: "ASC" },
-    });
-
-    const updatedDeals = deals.map((d, index) => ({
-      ...d,
-      index: d.id === deal.id ? 0 : index + 1,
-      archived_at: d.id === deal.id ? null : d.archived_at,
-    }));
-
-    return Promise.all(
-      updatedDeals.map((updatedDeal) =>
-        baseDataProvider.update("deals", {
-          id: updatedDeal.id,
-          data: updatedDeal,
-          previousData: deals.find((d) => d.id === updatedDeal.id),
-        }),
-      ),
+    // One transaction server-side. This used to load up to 1000 deals in the
+    // stage and PUT every one of them back individually.
+    const { json } = await apiJson<Deal>(
+      `/api/deals/${deal.id}/unarchive`,
+      jsonRequest("POST", {}),
     );
+    return json;
   },
 
   async isInitialized() {

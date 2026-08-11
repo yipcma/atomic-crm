@@ -313,6 +313,131 @@ export async function updateRecord(
   });
 }
 
+/** Rows of `readSource` matching a set of ids, scoped to the tenant. */
+async function reloadMany(
+  client: PoolClient,
+  readSource: string,
+  ids: readonly unknown[],
+  organizationId: number,
+): Promise<Record<string, unknown>[]> {
+  const { rows } = await client.query(
+    `select * from ${quoteIdent(readSource)}` +
+      ` where id = any($1) and ${quoteIdent("organization_id")} = $2`,
+    [ids, organizationId],
+  );
+  return rows;
+}
+
+/**
+ * Applies one patch to many records in a single statement.
+ *
+ * The client used to fan this out into one HTTP request -- and one transaction
+ * -- per id, so tagging 200 contacts meant 200 round trips. The query count
+ * here is constant regardless of how many ids are passed: the per-row
+ * afterUpdate hooks are fed from two set-based selects rather than a read per
+ * row.
+ */
+export async function updateManyRecords(
+  resource: string,
+  ids: readonly string[],
+  input: Record<string, unknown>,
+  ctx: WriteContext,
+  hooks: ResourceHooks = {},
+): Promise<unknown[]> {
+  const { table, readSource } = resourceOrThrow(resource);
+  if (ids.length === 0) return [];
+
+  let data = { ...input };
+  if (hooks.beforeUpdate) {
+    // Every beforeUpdate here transforms only the shared payload (they take the
+    // id but ignore it), so running it once is faithful and avoids N calls to
+    // the avatar/logo enrichment services.
+    data = await hooks.beforeUpdate(ids[0], data, {}, ctx);
+  }
+
+  const writable = pickWritable(table, data);
+  delete writable.id;
+  // Never let a client move records to another tenant.
+  delete writable.organization_id;
+  const keys = Object.keys(writable);
+  if (keys.length === 0) return [];
+
+  return withTransaction(async (client) => {
+    await assertArrayRefsInOrg(table, writable, ctx.organizationId, client);
+
+    const previous = hooks.afterUpdate
+      ? await reloadMany(client, readSource, ids, ctx.organizationId)
+      : [];
+
+    const assignments: string[] = [];
+    const values: unknown[] = [];
+    keys.forEach((key) => {
+      const encoded = encodeColumn(
+        table,
+        key,
+        writable[key],
+        values.length + 1,
+      );
+      assignments.push(`${quoteIdent(key)} = ${encoded.placeholder}`);
+      values.push(encoded.value);
+    });
+    values.push(ids);
+    values.push(ctx.organizationId);
+
+    const { rows } = await client.query<{ id: unknown }>(
+      `update ${quoteIdent(table)} set ${assignments.join(", ")}` +
+        ` where id = any($${values.length - 1})` +
+        ` and ${quoteIdent("organization_id")} = $${values.length}` +
+        ` returning id`,
+      values,
+    );
+
+    if (hooks.afterUpdate) {
+      const updated = await reloadMany(
+        client,
+        readSource,
+        ids,
+        ctx.organizationId,
+      );
+      const previousById = new Map(previous.map((row) => [row.id, row]));
+      for (const row of updated) {
+        await hooks.afterUpdate(row, previousById.get(row.id) ?? {}, ctx);
+      }
+    }
+
+    return rows.map((row) => row.id);
+  });
+}
+
+/** Deletes many records in a single statement, tenant-scoped. */
+export async function deleteManyRecords(
+  resource: string,
+  ids: readonly string[],
+  ctx: WriteContext,
+  hooks: ResourceHooks = {},
+): Promise<unknown[]> {
+  const { table } = resourceOrThrow(resource);
+  if (ids.length === 0) return [];
+
+  return withTransaction(async (client) => {
+    // beforeDelete releases attachments from disk, so it has to see each row.
+    if (hooks.beforeDelete) {
+      const rows = await reloadMany(client, table, ids, ctx.organizationId);
+      for (const row of rows) {
+        await hooks.beforeDelete(row, ctx);
+      }
+    }
+
+    const { rows } = await client.query<{ id: unknown }>(
+      `delete from ${quoteIdent(table)}` +
+        ` where id = any($1) and ${quoteIdent("organization_id")} = $2` +
+        ` returning id`,
+      [ids, ctx.organizationId],
+    );
+    return rows.map((row) => row.id);
+  });
+}
+
 export async function deleteRecord(
   resource: string,
   id: string,

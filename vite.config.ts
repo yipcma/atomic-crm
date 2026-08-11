@@ -65,6 +65,30 @@ export default defineConfig(async () => ({
     // No sourcemaps in production until there is an error tracker to upload
     // them to; Caddy would otherwise serve them publicly.
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        // Only vendors the entry genuinely needs on every route. Deliberately
+        // NOT the chart or drag-and-drop libraries: naming a chunk forces its
+        // shared transitive deps into it too, which made Rollup treat it as a
+        // static dependency of the entry and preload it everywhere. Left
+        // unnamed, they follow their lazy importers instead.
+        manualChunks: {
+          react: ["react", "react-dom", "react-router"],
+          ra: [
+            "ra-core",
+            "ra-i18n-polyglot",
+            "ra-language-english",
+            "ra-language-french",
+          ],
+          query: [
+            "@tanstack/react-query",
+            "@tanstack/react-query-persist-client",
+            "@tanstack/query-async-storage-persister",
+          ],
+          editor: ["marked", "dompurify"],
+        },
+      },
+    },
   },
   resolve: {
     preserveSymlinks: true,

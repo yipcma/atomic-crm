@@ -198,7 +198,7 @@ export const createDataProvider = ({
         archived_at: d.id === deal.id ? null : d.archived_at,
       }));
 
-      return await Promise.all(
+      await Promise.all(
         updatedDeals.map((updatedDeal) =>
           dataProvider.update("deals", {
             id: updatedDeal.id,
@@ -207,6 +207,11 @@ export const createDataProvider = ({
           }),
         ),
       );
+
+      // Matches the real provider's contract: the unarchived deal. The loop
+      // above is fine here -- this fake is entirely in memory.
+      const unarchived = updatedDeals.find((d) => d.id === deal.id);
+      return (unarchived ?? deal) as Deal;
     },
     signUp: async ({
       email,

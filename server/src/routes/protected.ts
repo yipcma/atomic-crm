@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
-import { query } from "../db.js";
+import { query, withTransaction } from "../db.js";
 import { requireAdmin } from "../auth/middleware.js";
 import { signInviteToken, signSignupInviteToken } from "../auth/jwt.js";
 import {
@@ -171,6 +171,43 @@ protectedRoutes.post("/merge_contacts", async (c) => {
   }
   await query("select public.merge_contacts($1, $2)", [loserId, winnerId]);
   return c.json({ success: true, winnerId });
+});
+
+// Move an archived deal back onto the board, at the top of its stage.
+//
+// The client used to do this by loading up to 1000 deals and issuing one PUT
+// per deal via Promise.all -- a self-inflicted request storm against its own
+// API and connection pool. Two statements in one transaction do the same work:
+// shift the stage's live deals down, then place this one at index 0.
+protectedRoutes.post("/deals/:id/unarchive", async (c) => {
+  const orgId = c.get("sale").organization_id;
+  const id = c.req.param("id");
+
+  const row = await withTransaction(async (client) => {
+    const { rows } = await client.query<{ stage: string }>(
+      "select stage from public.deals where id = $1 and organization_id = $2 for update",
+      [id, orgId],
+    );
+    const deal = rows[0];
+    if (!deal) {
+      throw new HTTPException(404, { message: "Deal not found" });
+    }
+
+    await client.query(
+      `update public.deals set index = index + 1
+        where organization_id = $1 and stage = $2 and archived_at is null`,
+      [orgId, deal.stage],
+    );
+    const updated = await client.query(
+      `update public.deals set index = 0, archived_at = null
+        where id = $1 and organization_id = $2
+        returning *`,
+      [id, orgId],
+    );
+    return updated.rows[0];
+  });
+
+  return c.json(row);
 });
 
 // Generic resource CRUD is registered last so its /:resource catch-all does

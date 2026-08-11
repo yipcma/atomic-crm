@@ -399,3 +399,135 @@ describe("every exposed resource is covered by this suite", () => {
     assert.deepEqual(uncovered, [], "these resources have no tenancy test");
   });
 });
+
+describe("batch write endpoints", () => {
+  // These replaced a client-side fan-out of one request per id. They must keep
+  // the same tenant guarantees the per-record routes have.
+  it("updates many records in one request and returns the affected ids", async () => {
+    const created = await Promise.all(
+      ["One", "Two", "Three"].map(async (n) => {
+        const res = await app.request(
+          "/api/companies",
+          post(A.admin.token, { name: `Batch ${n}` }),
+        );
+        return (await res.json()) as { id: number };
+      }),
+    );
+    const ids = created.map((c) => c.id);
+
+    const res = await app.request(
+      "/api/companies",
+      auth(A.admin.token, {
+        method: "PATCH",
+        body: JSON.stringify({ ids, data: { sector: "Batched" } }),
+      }),
+    );
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(((await res.json()) as number[]).sort(), [...ids].sort());
+
+    const { rows } = await pool.query<{ count: number }>(
+      "select count(*)::int as count from public.companies where id = any($1) and sector = 'Batched'",
+      [ids],
+    );
+    assert.equal(rows[0].count, ids.length);
+  });
+
+  it("refuses to update another tenant's records, even mixed with its own", async () => {
+    const res = await app.request(
+      "/api/companies",
+      auth(A.admin.token, {
+        method: "PATCH",
+        body: JSON.stringify({
+          ids: [A.company, B.company],
+          data: { sector: "Hijacked" },
+        }),
+      }),
+    );
+    assert.equal(res.status, 200);
+
+    // Only A's row is returned, and B's is untouched on disk.
+    assert.deepEqual(await res.json(), [A.company]);
+    const { rows } = await pool.query<{ sector: string | null }>(
+      "select sector from public.companies where id = $1",
+      [B.company],
+    );
+    assert.notEqual(rows[0].sector, "Hijacked");
+  });
+
+  it("deletes many records in one request, scoped to the tenant", async () => {
+    const created = await Promise.all(
+      ["X", "Y"].map(async (n) => {
+        const res = await app.request(
+          "/api/companies",
+          post(A.admin.token, { name: `Doomed ${n}` }),
+        );
+        return (await res.json()) as { id: number };
+      }),
+    );
+    const ids = created.map((c) => c.id);
+
+    const res = await app.request(
+      "/api/companies",
+      auth(A.admin.token, {
+        method: "DELETE",
+        body: JSON.stringify({ ids: [...ids, B.company] }),
+      }),
+    );
+    assert.equal(res.status, 200);
+    assert.deepEqual(((await res.json()) as number[]).sort(), [...ids].sort());
+
+    // B's company survived being named in another tenant's delete.
+    const { rows } = await pool.query<{ count: number }>(
+      "select count(*)::int as count from public.companies where id = $1",
+      [B.company],
+    );
+    assert.equal(rows[0].count, 1);
+  });
+
+  it("rejects an empty or missing id list rather than touching every row", async () => {
+    for (const body of [{}, { ids: [] }]) {
+      const res = await app.request(
+        "/api/companies",
+        auth(A.admin.token, { method: "PATCH", body: JSON.stringify(body) }),
+      );
+      assert.equal(res.status, 400, `body ${JSON.stringify(body)}`);
+    }
+  });
+});
+
+describe("deal unarchive endpoint", () => {
+  it("clears archived_at and puts the deal at the top of its stage", async () => {
+    const createRes = await app.request(
+      "/api/deals",
+      post(A.admin.token, {
+        name: "Archived deal",
+        stage: "opportunity",
+        archived_at: "2030-01-01",
+        index: 7,
+      }),
+    );
+    const archived = (await createRes.json()) as { id: number };
+
+    const res = await app.request(
+      `/api/deals/${archived.id}/unarchive`,
+      post(A.admin.token, {}),
+    );
+    assert.equal(res.status, 200);
+
+    const row = (await res.json()) as {
+      archived_at: string | null;
+      index: number;
+    };
+    assert.equal(row.archived_at, null);
+    assert.equal(row.index, 0);
+  });
+
+  it("will not unarchive another tenant's deal", async () => {
+    const res = await app.request(
+      `/api/deals/${B.deal}/unarchive`,
+      post(A.admin.token, {}),
+    );
+    assert.equal(res.status, 404);
+  });
+});

@@ -2,9 +2,11 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import {
   createRecord,
+  deleteManyRecords,
   deleteRecord,
   getRecord,
   listRecords,
+  updateManyRecords,
   updateRecord,
   type ResourceHooks,
   type WriteContext,
@@ -191,6 +193,51 @@ dataRoutes.post("/:resource", async (c) => {
   const body = await c.req.json();
   const row = await createRecord(resource, body, ctx, HOOKS[resource]);
   return c.json(row, 201);
+});
+
+// Batch write endpoints. Registered before the /:resource/:id handlers below
+// because they take the ids in the body rather than the path.
+function requireIds(body: { ids?: unknown }): string[] {
+  const { ids } = body;
+  if (!Array.isArray(ids) || ids.length === 0) {
+    throw new HTTPException(400, {
+      message: "ids must be a non-empty array",
+    });
+  }
+  return ids.map(String);
+}
+
+dataRoutes.patch("/:resource", async (c) => {
+  const resource = c.req.param("resource");
+  assertWritable(resource);
+  const body = await c.req.json<{
+    ids?: unknown;
+    data?: Record<string, unknown>;
+  }>();
+  const updated = await updateManyRecords(
+    resource,
+    requireIds(body),
+    body.data ?? {},
+    writeContext(c),
+    HOOKS[resource],
+  );
+  return c.json(updated);
+});
+
+dataRoutes.delete("/:resource", async (c) => {
+  const resource = c.req.param("resource");
+  assertWritable(resource);
+  if (NO_CREATE_DELETE.has(resource)) {
+    throw new HTTPException(405, { message: "Delete not allowed" });
+  }
+  const body = await c.req.json<{ ids?: unknown }>();
+  const deleted = await deleteManyRecords(
+    resource,
+    requireIds(body),
+    writeContext(c),
+    HOOKS[resource],
+  );
+  return c.json(deleted);
 });
 
 dataRoutes.put("/:resource/:id", async (c) => {
