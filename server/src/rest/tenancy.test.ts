@@ -434,12 +434,22 @@ describe("batch write endpoints", () => {
   });
 
   it("refuses to update another tenant's records, even mixed with its own", async () => {
+    // Creates its own row rather than using the fixture's: an earlier test
+    // deletes A.company to check the cascade blast radius, which would leave
+    // this "mixed" list containing only the foreign id -- passing while
+    // testing nothing.
+    const createRes = await app.request(
+      "/api/companies",
+      post(A.admin.token, { name: "Mixed-batch target" }),
+    );
+    const own = (await createRes.json()) as { id: number };
+
     const res = await app.request(
       "/api/companies",
       auth(A.admin.token, {
         method: "PATCH",
         body: JSON.stringify({
-          ids: [A.company, B.company],
+          ids: [own.id, B.company],
           data: { sector: "Hijacked" },
         }),
       }),
@@ -447,7 +457,7 @@ describe("batch write endpoints", () => {
     assert.equal(res.status, 200);
 
     // Only A's row is returned, and B's is untouched on disk.
-    assert.deepEqual(await res.json(), [A.company]);
+    assert.deepEqual(await res.json(), [own.id]);
     const { rows } = await pool.query<{ sector: string | null }>(
       "select sector from public.companies where id = $1",
       [B.company],
