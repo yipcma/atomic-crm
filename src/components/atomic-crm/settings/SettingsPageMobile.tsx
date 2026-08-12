@@ -37,11 +37,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { MobileContent } from "../layout/MobileContent";
 import MobileHeader from "../layout/MobileHeader";
-import { ChangelogPage } from "../misc/ChangelogPage";
 import ImageEditorField from "../misc/ImageEditorField";
 import { ShareLinkDialog } from "../misc/ShareLinkDialog";
 import type { CrmDataProvider } from "../providers/types";
 import type { SalesFormData } from "../types";
+import { ROUTES } from "../root/routePaths";
 
 const ChangePasswordButton = () => {
   const translate = useTranslate();
@@ -143,7 +143,7 @@ export const SettingsPageMobile = () => {
   );
 };
 
-SettingsPageMobile.path = "/settings";
+SettingsPageMobile.path = ROUTES.settings;
 
 const SectionLabel = ({ children }: { children: React.ReactNode }) => (
   <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide px-1 mb-1.5">
@@ -473,7 +473,7 @@ const AboutSection = () => {
       <SectionLabel>{translate("crm.settings.about")}</SectionLabel>
       <ItemGroup className="rounded-lg border overflow-hidden">
         <Item asChild size="sm" className="cursor-pointer">
-          <Link to={ChangelogPage.path}>
+          <Link to={ROUTES.changelog}>
             <ItemContent>
               <ItemTitle className="font-normal">
                 {translate("crm.changelog.title")}

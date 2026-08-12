@@ -6,6 +6,7 @@ import MobileHeader from "../layout/MobileHeader";
 import { Markdown } from "./Markdown";
 import changelogContent from "../../../../CHANGELOG.md?raw";
 import { MobileBackButton } from "./MobileBackButton";
+import { ROUTES } from "../root/routePaths";
 
 export const ChangelogPage = () => {
   const translate = useTranslate();
@@ -43,4 +44,4 @@ export const ChangelogPage = () => {
   );
 };
 
-ChangelogPage.path = "/changelog";
+ChangelogPage.path = ROUTES.changelog;

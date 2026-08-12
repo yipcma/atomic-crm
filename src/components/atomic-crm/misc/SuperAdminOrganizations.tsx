@@ -25,6 +25,7 @@ import {
 } from "@/components/atomic-crm/providers/railway/httpClient";
 import type { Identity } from "@/components/atomic-crm/providers/railway/authProvider";
 import { errorMessage } from "@/lib/errors";
+import { ROUTES } from "../root/routePaths";
 
 interface AdminOrganization {
   id: number;
@@ -211,4 +212,4 @@ export const SuperAdminOrganizations = () => {
   );
 };
 
-SuperAdminOrganizations.path = "/admin/organizations";
+SuperAdminOrganizations.path = ROUTES.superAdminOrganizations;

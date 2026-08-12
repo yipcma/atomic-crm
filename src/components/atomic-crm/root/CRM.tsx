@@ -5,7 +5,8 @@ import type {
   LayoutComponent,
 } from "ra-core";
 import { CustomRoutes, localStorageStore, Resource } from "ra-core";
-import { useEffect, useMemo } from "react";
+import { ROUTES } from "./routePaths";
+import { lazy, useEffect, useMemo } from "react";
 import { Route } from "react-router";
 import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
@@ -14,7 +15,6 @@ import { Admin } from "@/components/admin/admin";
 import { SetPasswordPage } from "../login/SetPasswordPage";
 import { RegisterPage } from "../login/RegisterPage";
 import { VerifyEmailPage } from "../login/VerifyEmailPage";
-import { SuperAdminOrganizations } from "../misc/SuperAdminOrganizations";
 
 import companies from "../companies";
 import contacts from "../contacts";
@@ -25,16 +25,11 @@ import { Layout } from "../layout/Layout";
 import { MobileLayout } from "../layout/MobileLayout";
 import { SignupPage } from "../login/SignupPage";
 import { ConfirmationRequired } from "../login/ConfirmationRequired";
-import { ImportPage } from "../misc/ImportPage";
-import { ChangelogPage } from "../misc/ChangelogPage";
 import {
   getAuthProvider as defaultAuthProviderBuilder,
   getDataProvider as defaultDataProviderBuilder,
 } from "../providers/railway";
 import sales from "../sales";
-import { SettingsPageMobile } from "../settings/SettingsPageMobile";
-import { ProfilePage } from "../settings/ProfilePage";
-import { SettingsPage } from "../settings/SettingsPage";
 import {
   CONFIGURATION_STORE_KEY,
   type ConfigurationContextValue,
@@ -60,6 +55,36 @@ import { ContactListMobile } from "../contacts/ContactList.tsx";
 import { ContactShow } from "../contacts/ContactShow.tsx";
 import { CompanyShow } from "../companies/CompanyShow.tsx";
 import { NoteShowPage } from "../notes/NoteShowPage.tsx";
+
+// Loaded on demand. None of these are on the path a user takes into the app,
+// and several are admin-only, so shipping them in the entry chunk makes every
+// visitor pay for pages most never open. Both layouts already wrap their
+// children in a Suspense boundary, so no fallback is needed here.
+//
+// Their route paths come from ./routePaths rather than the components, since
+// reading `X.path` would import the very module being deferred.
+const SettingsPage = lazy(() =>
+  import("../settings/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+);
+const SettingsPageMobile = lazy(() =>
+  import("../settings/SettingsPageMobile").then((m) => ({
+    default: m.SettingsPageMobile,
+  })),
+);
+const ProfilePage = lazy(() =>
+  import("../settings/ProfilePage").then((m) => ({ default: m.ProfilePage })),
+);
+const ImportPage = lazy(() =>
+  import("../misc/ImportPage").then((m) => ({ default: m.ImportPage })),
+);
+const ChangelogPage = lazy(() =>
+  import("../misc/ChangelogPage").then((m) => ({ default: m.ChangelogPage })),
+);
+const SuperAdminOrganizations = lazy(() =>
+  import("../misc/SuperAdminOrganizations").then((m) => ({
+    default: m.SuperAdminOrganizations,
+  })),
+);
 
 const defaultStore = localStorageStore(undefined, "CRM");
 
@@ -255,12 +280,12 @@ const DesktopAdmin = (
       </CustomRoutes>
 
       <CustomRoutes>
-        <Route path={ProfilePage.path} element={<ProfilePage />} />
-        <Route path={SettingsPage.path} element={<SettingsPage />} />
-        <Route path={ImportPage.path} element={<ImportPage />} />
-        <Route path={ChangelogPage.path} element={<ChangelogPage />} />
+        <Route path={ROUTES.profile} element={<ProfilePage />} />
+        <Route path={ROUTES.settings} element={<SettingsPage />} />
+        <Route path={ROUTES.import} element={<ImportPage />} />
+        <Route path={ROUTES.changelog} element={<ChangelogPage />} />
         <Route
-          path={SuperAdminOrganizations.path}
+          path={ROUTES.superAdminOrganizations}
           element={<SuperAdminOrganizations />}
         />
       </CustomRoutes>
@@ -327,13 +352,10 @@ const MobileAdmin = (
           <Route path={VerifyEmailPage.path} element={<VerifyEmailPage />} />
         </CustomRoutes>
         <CustomRoutes>
+          <Route path={ROUTES.settings} element={<SettingsPageMobile />} />
+          <Route path={ROUTES.changelog} element={<ChangelogPage />} />
           <Route
-            path={SettingsPageMobile.path}
-            element={<SettingsPageMobile />}
-          />
-          <Route path={ChangelogPage.path} element={<ChangelogPage />} />
-          <Route
-            path={SuperAdminOrganizations.path}
+            path={ROUTES.superAdminOrganizations}
             element={<SuperAdminOrganizations />}
           />
         </CustomRoutes>

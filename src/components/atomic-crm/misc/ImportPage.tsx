@@ -23,6 +23,7 @@ import {
   useImportFromJson,
 } from "./useImportFromJson";
 import sampleFile from "./import-sample.json?url";
+import { ROUTES } from "../root/routePaths";
 
 export const ImportPage = () => {
   const translate = useTranslate();
@@ -61,7 +62,7 @@ export const ImportPage = () => {
   );
 };
 
-ImportPage.path = "/import";
+ImportPage.path = ROUTES.import;
 
 const ImportFromJsonIdle = ({
   importFile,

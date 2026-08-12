@@ -1,4 +1,3 @@
-import * as Papa from "papaparse";
 import { useCallback, useMemo, useRef, useState } from "react";
 
 type Import =
@@ -50,10 +49,28 @@ export function usePapaParse<T>({
   }, []);
 
   const parseCsv = useCallback(
-    (file: File) => {
+    async (file: File) => {
       setImporter({
         state: "parsing",
       });
+
+      // papaparse (~20 kB minified) was in the entry chunk for every visitor
+      // though it only runs once someone actually picks a CSV. The await
+      // happens after the "parsing" state is set, so the UI is already
+      // showing progress while the parser downloads.
+      let Papa: typeof import("papaparse");
+      try {
+        Papa = await import("papaparse");
+      } catch (error) {
+        // A failed chunk fetch (offline, stale deploy) would otherwise leave
+        // the dialog spinning on "parsing" with nothing to click. The dialog
+        // already renders this state for parse failures.
+        setImporter({
+          state: "error",
+          error: error instanceof Error ? error : new Error(String(error)),
+        });
+        return;
+      }
 
       const importId = importIdRef.current;
       Papa.parse<T>(file, {

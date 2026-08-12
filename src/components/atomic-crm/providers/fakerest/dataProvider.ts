@@ -169,6 +169,31 @@ export const createDataProvider = ({
 
   const dataProviderWithCustomMethod: CrmDataProvider = {
     ...baseDataProvider,
+    // Emulates the server's tenant-scoped DISTINCT aggregate. FakeRest holds
+    // the whole collection in memory, so the values are derived here the same
+    // way the database view derives them.
+    async getDistinctValues<T extends string>(
+      resource: string,
+      columns: T[],
+    ): Promise<Record<T, string[]>> {
+      const { data } = await baseDataProvider.getList(resource, {
+        pagination: { page: 1, perPage: 10000 },
+        sort: { field: "id", order: "ASC" },
+        filter: {},
+      });
+      return Object.fromEntries(
+        columns.map((column) => [
+          column,
+          [
+            ...new Set(
+              data
+                .map((record: any) => record[column])
+                .filter((value: unknown) => value != null && value !== ""),
+            ),
+          ],
+        ]),
+      ) as Record<T, string[]>;
+    },
     async getList(resource: string, params: any) {
       if (resource === "activity_log") {
         const { filter = {}, pagination } = params;

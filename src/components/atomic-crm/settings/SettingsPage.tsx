@@ -28,6 +28,7 @@ import {
 } from "../root/ConfigurationContext";
 import { defaultConfiguration } from "../root/defaultConfiguration";
 import type { CrmDataProvider } from "../providers/types";
+import { ROUTES } from "../root/routePaths";
 
 const SECTIONS = [
   {
@@ -157,7 +158,7 @@ export const SettingsPage = () => {
   );
 };
 
-SettingsPage.path = "/settings";
+SettingsPage.path = ROUTES.settings;
 
 const SettingsForm = () => {
   const config = useConfigurationContext();

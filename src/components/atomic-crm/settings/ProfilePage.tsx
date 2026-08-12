@@ -29,6 +29,7 @@ import ImageEditorField from "../misc/ImageEditorField";
 import { ShareLinkDialog } from "../misc/ShareLinkDialog";
 import type { CrmDataProvider } from "../providers/types";
 import type { Sale, SalesFormData } from "../types";
+import { ROUTES } from "../root/routePaths";
 
 export const ProfilePage = () => {
   const [isEditMode, setEditMode] = useState(false);
@@ -303,4 +304,4 @@ const TextRender = ({
   );
 };
 
-ProfilePage.path = "/profile";
+ProfilePage.path = ROUTES.profile;

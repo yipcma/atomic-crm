@@ -7,10 +7,8 @@ import { UserMenu } from "@/components/admin/user-menu";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 
 import { useConfigurationContext } from "../root/ConfigurationContext";
-import { ImportPage } from "../misc/ImportPage";
-import { SuperAdminOrganizations } from "../misc/SuperAdminOrganizations";
 import type { Identity } from "../providers/railway/authProvider";
-import { ChangelogPage } from "../misc/ChangelogPage";
+import { ROUTES } from "../root/routePaths";
 
 const Header = () => {
   const { darkModeLogo, lightModeLogo, title } = useConfigurationContext();
@@ -188,7 +186,7 @@ const SuperAdminMenu = () => {
   return (
     <DropdownMenuItem asChild onClick={userMenuContext.onClose}>
       <Link
-        to={SuperAdminOrganizations.path}
+        to={ROUTES.superAdminOrganizations}
         className="flex items-center gap-2"
       >
         <Shield />
@@ -208,7 +206,7 @@ const ImportFromJsonMenuItem = () => {
   }
   return (
     <DropdownMenuItem asChild onClick={userMenuContext.onClose}>
-      <Link to={ImportPage.path} className="flex items-center gap-2">
+      <Link to={ROUTES.import} className="flex items-center gap-2">
         <Import />
         {translate("crm.header.import_data")}
       </Link>
@@ -224,7 +222,7 @@ const ChangelogMenuItem = () => {
   }
   return (
     <DropdownMenuItem asChild onClick={userMenuContext.onClose}>
-      <Link to={ChangelogPage.path} className="flex items-center gap-2">
+      <Link to={ROUTES.changelog} className="flex items-center gap-2">
         <FileText />
         {translate("crm.changelog.title")}
       </Link>
