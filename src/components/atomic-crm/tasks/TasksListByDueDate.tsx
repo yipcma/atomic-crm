@@ -18,6 +18,7 @@ import {
   isDueTomorrow,
   isOverdue,
   isRecentlyDone,
+  RECENTLY_DONE_MS,
 } from "./tasksPredicate";
 
 export const TasksListByDueDate = ({
@@ -33,6 +34,15 @@ export const TasksListByDueDate = ({
   const isMobile = useIsMobile();
   const translate = useTranslate();
 
+  // Anchored at mount, deliberately: a live `Date.now()` would change the
+  // filter -- and therefore the react-query key -- on every render, refetching
+  // in a loop. Anchoring only ever widens the window as the list stays open,
+  // so the server can never hide a task the client predicate still wants.
+  const recentlyDoneSince = useMemo(
+    () => new Date(Date.now() - RECENTLY_DONE_MS).toISOString(),
+    [],
+  );
+
   const { data: tasks, isPending } = useGetList(
     "tasks",
     {
@@ -42,6 +52,14 @@ export const TasksListByDueDate = ({
         ...(filterByContact != null
           ? { contact_id: filterByContact }
           : { sales_id: identity?.id }),
+        // Only work that is still outstanding, plus anything completed in the
+        // last few minutes so a task the user just ticked off does not vanish
+        // mid-interaction. This used to fetch every task the user had ever
+        // completed and discard them client-side (see the filter below).
+        "@or": {
+          "done_date@is": null,
+          "done_date@gte": recentlyDoneSince,
+        },
       },
     },
     { enabled: filterByContact != null ? true : !!identity },

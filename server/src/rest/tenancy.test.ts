@@ -633,3 +633,210 @@ describe("list column narrowing", () => {
     assert.ok("email_fts" in row, "getRecord is not narrowed");
   });
 });
+
+describe("null-aware filter operators", () => {
+  // The archived-deals dialog asks for `archived_at@not.is: null`. Before
+  // `not.is` was a known operator the whole key fell through as a column name
+  // and the request 400'd, so that list was not slow -- it never loaded.
+  let archivedId: number;
+  let openId: number;
+  before(async () => {
+    const archived = await app.request(
+      "/api/deals",
+      post(A.admin.token, {
+        name: "Archived deal",
+        stage: "opportunity",
+        archived_at: new Date().toISOString(),
+      }),
+    );
+    archivedId = ((await archived.json()) as { id: number }).id;
+
+    const open = await app.request(
+      "/api/deals",
+      post(A.admin.token, { name: "Open deal", stage: "opportunity" }),
+    );
+    openId = ((await open.json()) as { id: number }).id;
+  });
+
+  it("selects only archived deals for archived_at@not.is null", async () => {
+    const filter = encodeURIComponent(
+      JSON.stringify({ "archived_at@not.is": null }),
+    );
+    const res = await app.request(
+      `/api/deals?filter=${filter}`,
+      auth(A.admin.token),
+    );
+
+    const body = await res.json();
+    assert.equal(res.status, 200, JSON.stringify(body));
+    const ids = (body as { id: number }[]).map((d) => d.id);
+    assert.ok(ids.includes(archivedId), "archived deal should be listed");
+    assert.ok(!ids.includes(openId), "open deal should not be listed");
+  });
+
+  it("selects only open deals for archived_at@is null", async () => {
+    const filter = encodeURIComponent(
+      JSON.stringify({ "archived_at@is": null }),
+    );
+    const res = await app.request(
+      `/api/deals?filter=${filter}`,
+      auth(A.admin.token),
+    );
+
+    const ids = ((await res.json()) as { id: number }[]).map((d) => d.id);
+    assert.ok(ids.includes(openId), "open deal should be listed");
+    assert.ok(!ids.includes(archivedId), "archived deal should not be listed");
+  });
+
+  it("no longer treats `is: false` on a timestamp as `is null`", async () => {
+    // `is` used to ignore its value, so `@is: false` silently meant "is null"
+    // -- a filter asking for false rows returned the null ones instead. It is
+    // now a 400 rather than either a wrong answer or a Postgres type error
+    // leaking out as a 500.
+    const filter = encodeURIComponent(
+      JSON.stringify({ "archived_at@is": false }),
+    );
+    const res = await app.request(
+      `/api/deals?filter=${filter}`,
+      auth(A.admin.token),
+    );
+
+    assert.equal(res.status, 400, await res.text());
+  });
+
+  it("applies a boolean `is` to an actual boolean column", async () => {
+    const filter = encodeURIComponent(JSON.stringify({ "disabled@is": false }));
+    const res = await app.request(
+      `/api/sales?filter=${filter}`,
+      auth(A.admin.token),
+    );
+
+    const body = await res.json();
+    assert.equal(res.status, 200, JSON.stringify(body));
+    for (const sale of body as { disabled: boolean }[]) {
+      assert.equal(sale.disabled, false);
+    }
+  });
+
+  it("composes null checks inside @or, as the task list needs", async () => {
+    // The task list wants "not done, OR done within the last few minutes" in
+    // one query rather than fetching every task ever completed and filtering
+    // client-side.
+    const done = await app.request(
+      "/api/tasks",
+      post(A.admin.token, {
+        text: "Long done",
+        type: "Call",
+        contact_id: A.contact,
+        due_date: "2024-01-01",
+        done_date: "2024-01-02T00:00:00.000Z",
+      }),
+    );
+    const longDoneId = ((await done.json()) as { id: number }).id;
+
+    const filter = encodeURIComponent(
+      JSON.stringify({
+        "@or": {
+          "done_date@is": null,
+          "done_date@gte": new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+        },
+      }),
+    );
+    const res = await app.request(
+      `/api/tasks?filter=${filter}`,
+      auth(A.admin.token),
+    );
+
+    const body = await res.json();
+    assert.equal(res.status, 200, JSON.stringify(body));
+    const ids = (body as { id: number }[]).map((t) => t.id);
+    assert.ok(
+      !ids.includes(longDoneId),
+      "a task completed long ago should not be fetched at all",
+    );
+  });
+
+  it("still rejects an unknown operator rather than treating it as a column", async () => {
+    const filter = encodeURIComponent(
+      JSON.stringify({ "archived_at@bogus": null }),
+    );
+    const res = await app.request(
+      `/api/deals?filter=${filter}`,
+      auth(A.admin.token),
+    );
+
+    assert.equal(res.status, 400);
+  });
+});
+
+describe("distinct values endpoint", () => {
+  it("returns the distinct values in use, scoped to the caller's tenant", async () => {
+    await app.request(
+      "/api/deals",
+      post(A.admin.token, {
+        name: "A stage deal",
+        stage: "won",
+        category: "ui-design",
+      }),
+    );
+    await app.request(
+      "/api/deals",
+      post(B.admin.token, {
+        name: "B stage deal",
+        stage: "lost",
+        category: "copywriting",
+      }),
+    );
+
+    const res = await app.request(
+      "/api/deals/distinct?columns=stage,category",
+      auth(A.admin.token),
+    );
+
+    const body = (await res.json()) as Record<string, string[]>;
+    assert.equal(res.status, 200, JSON.stringify(body));
+    assert.ok(body.stage.includes("won"), "own stage should be reported");
+    assert.ok(
+      !body.stage.includes("lost"),
+      "another tenant's stage must not leak through the aggregate",
+    );
+    assert.ok(!body.category.includes("copywriting"));
+  });
+
+  it("deduplicates rather than returning one entry per row", async () => {
+    for (const name of ["dup one", "dup two"]) {
+      await app.request(
+        "/api/deals",
+        post(A.admin.token, { name, stage: "won", category: "ui-design" }),
+      );
+    }
+    const res = await app.request(
+      "/api/deals/distinct?columns=stage",
+      auth(A.admin.token),
+    );
+    const { stage } = (await res.json()) as { stage: string[] };
+    assert.equal(
+      stage.filter((value) => value === "won").length,
+      1,
+      "each value should appear once",
+    );
+  });
+
+  it("rejects a column that does not exist", async () => {
+    const res = await app.request(
+      "/api/deals/distinct?columns=stage,not_a_column",
+      auth(A.admin.token),
+    );
+    assert.equal(res.status, 400);
+  });
+
+  it("rejects an empty column list", async () => {
+    const res = await app.request("/api/deals/distinct", auth(A.admin.token));
+    assert.equal(res.status, 400);
+  });
+
+  it("requires authentication", async () => {
+    const res = await app.request("/api/deals/distinct?columns=stage");
+    assert.equal(res.status, 401);
+  });
+});

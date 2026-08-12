@@ -1,6 +1,6 @@
 import { HTTPException } from "hono/http-exception";
 import { query, withTransaction, type PoolClient } from "../db.js";
-import { getColumn, getColumns } from "../columns.js";
+import { getColumn, getColumns, hasColumn } from "../columns.js";
 import { buildOrderBy, buildWhere } from "./filter.js";
 import { getResource } from "./resources.js";
 
@@ -151,6 +151,9 @@ export interface ListResult {
  * Intersected with the live catalog so a stale entry in listExclude can never
  * produce invalid SQL, and falls back to `*` when nothing is excluded.
  */
+const MAX_DISTINCT_COLUMNS = 5;
+const MAX_DISTINCT_VALUES = 1000;
+
 function listSelect(readSource: string, exclude?: string[]): string {
   if (!exclude?.length) return "*";
   const available = [...getColumns(readSource).keys()];
@@ -200,6 +203,52 @@ export async function listRecords(
     start,
     end: start + dataResult.rows.length - 1,
   };
+}
+
+/**
+ * Distinct non-null values of one or more columns, scoped to the caller's org.
+ *
+ * Exists so a caller that only needs "which values are in use" (the settings
+ * screen validating that a deal stage can be removed) does not have to page
+ * through every row to find out. Bounding that page count is not an option
+ * there: a truncated answer would report a value as unused and let an admin
+ * delete a stage that rows beyond the page still reference.
+ */
+export async function distinctValues(
+  resource: string,
+  columns: string[],
+  organizationId: number,
+): Promise<Record<string, unknown[]>> {
+  const { readSource } = resourceOrThrow(resource);
+  if (columns.length === 0 || columns.length > MAX_DISTINCT_COLUMNS) {
+    throw new HTTPException(400, {
+      message: `Request between 1 and ${MAX_DISTINCT_COLUMNS} columns`,
+    });
+  }
+  for (const column of columns) {
+    if (!hasColumn(readSource, column)) {
+      throw new HTTPException(400, {
+        message: `Unknown column: ${column}`,
+      });
+    }
+  }
+
+  const entries = await Promise.all(
+    columns.map(async (column) => {
+      const col = quoteIdent(column);
+      // The cap keeps a high-cardinality column (free text) from turning this
+      // into the very unbounded read it was added to remove.
+      const result = await query<Record<string, unknown>>(
+        `select distinct ${col} as value from ${quoteIdent(readSource)}
+         where ${quoteIdent("organization_id")} = $1 and ${col} is not null
+         order by 1 limit ${MAX_DISTINCT_VALUES}`,
+        [organizationId],
+      );
+      return [column, result.rows.map((row) => row.value)] as const;
+    }),
+  );
+
+  return Object.fromEntries(entries);
 }
 
 export async function getRecord(

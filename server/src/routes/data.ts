@@ -4,6 +4,7 @@ import {
   createRecord,
   deleteManyRecords,
   deleteRecord,
+  distinctValues,
   getRecord,
   listRecords,
   updateManyRecords,
@@ -172,6 +173,19 @@ dataRoutes.get("/:resource", async (c) => {
     `${resource} ${result.start}-${rangeEnd}/${result.total}`,
   );
   return c.json(result.rows);
+});
+
+dataRoutes.get("/:resource/distinct", async (c) => {
+  const columns = (c.req.query("columns") ?? "")
+    .split(",")
+    .map((column) => column.trim())
+    .filter(Boolean);
+  const values = await distinctValues(
+    c.req.param("resource"),
+    columns,
+    c.get("sale").organization_id,
+  );
+  return c.json(values);
 });
 
 dataRoutes.get("/:resource/:id", async (c) => {

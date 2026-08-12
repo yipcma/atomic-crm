@@ -368,6 +368,19 @@ const getDataProviderWithCustomMethods = () => ({
     return json;
   },
 
+  // Distinct values of one or more columns, scoped server-side to the caller's
+  // organization. Lets a caller that only needs "which values are in use" skip
+  // paging through every row to derive it.
+  async getDistinctValues<T extends string>(
+    resource: string,
+    columns: T[],
+  ): Promise<Record<T, string[]>> {
+    const { json } = await apiJson<Record<T, string[]>>(
+      `/api/${resource}/distinct?columns=${encodeURIComponent(columns.join(","))}`,
+    );
+    return json;
+  },
+
   async isInitialized() {
     return getIsInitialized();
   },

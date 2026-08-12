@@ -1,14 +1,14 @@
 /* eslint-disable react-refresh/only-export-components */
 import { RotateCcw, Save } from "lucide-react";
-import type { RaRecord } from "ra-core";
 import {
   EditBase,
   Form,
-  useGetList,
+  useDataProvider,
   useInput,
   useNotify,
   useTranslate,
 } from "ra-core";
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
 import { useFormContext } from "react-hook-form";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ import {
   type ConfigurationContextValue,
 } from "../root/ConfigurationContext";
 import { defaultConfiguration } from "../root/defaultConfiguration";
+import type { CrmDataProvider } from "../providers/types";
 
 const SECTIONS = [
   {
@@ -58,11 +59,14 @@ type ValidateItemsInUseMessages = {
  * Validate that no items were removed if they are still referenced by existing deals.
  * Also rejects duplicate slug values.
  * Returns undefined if valid, or an error message string.
+ *
+ * Takes the distinct values already in use rather than the deal rows: the
+ * caller now asks the server for exactly that set, instead of paging through
+ * up to a thousand full deals to derive it.
  */
 export const validateItemsInUse = (
   items: { value: string; label: string }[] | undefined,
-  deals: RaRecord[] | undefined,
-  fieldName: string,
+  valuesInUse: string[] | undefined,
   displayName: string,
   messages?: ValidateItemsInUseMessages,
 ) => {
@@ -82,17 +86,11 @@ export const validateItemsInUse = (
       `Duplicate ${displayName}: ${duplicatesList.join(", ")}`
     );
   }
-  // Check that no in-use value was removed (skip if deals haven't loaded)
-  if (!deals) return messages?.validating ?? "Validating…";
+  // Check that no in-use value was removed (skip if the set hasn't loaded)
+  if (!valuesInUse) return messages?.validating ?? "Validating…";
   const values = new Set(slugs);
   const inUse = [
-    ...new Set(
-      deals
-        .filter(
-          (deal) => deal[fieldName] && !values.has(deal[fieldName] as string),
-        )
-        .map((deal) => deal[fieldName] as string),
-    ),
+    ...new Set(valuesInUse.filter((value) => value && !values.has(value))),
   ];
   if (inUse.length > 0) {
     return (
@@ -204,13 +202,23 @@ const SettingsFormFields = () => {
     "crm.settings.validation.entities.categories",
   );
 
-  const { data: deals } = useGetList("deals", {
-    pagination: { page: 1, perPage: 1000 },
+  // Only the distinct stage/category values in use are needed here. Listing
+  // deals to derive them cannot be safely bounded -- a truncated page would
+  // report a value as unused and let an admin delete a stage that deals
+  // beyond the page still reference.
+  const dataProvider = useDataProvider();
+  const { data: dealFacets } = useQuery({
+    queryKey: ["deals", "distinct", "stage,category"],
+    queryFn: () =>
+      (dataProvider as CrmDataProvider).getDistinctValues("deals", [
+        "stage",
+        "category",
+      ]),
   });
 
   const validateDealStages = useCallback(
     (stages: { value: string; label: string }[] | undefined) =>
-      validateItemsInUse(stages, deals, "stage", stageDisplayName, {
+      validateItemsInUse(stages, dealFacets?.stage, stageDisplayName, {
         duplicate: (displayName, duplicates) =>
           translate("crm.settings.validation.duplicate", {
             display_name: displayName,
@@ -223,25 +231,30 @@ const SettingsFormFields = () => {
           }),
         validating: translate("crm.settings.validation.validating"),
       }),
-    [deals, stageDisplayName, translate],
+    [dealFacets, stageDisplayName, translate],
   );
 
   const validateDealCategories = useCallback(
     (categories: { value: string; label: string }[] | undefined) =>
-      validateItemsInUse(categories, deals, "category", categoryDisplayName, {
-        duplicate: (displayName, duplicates) =>
-          translate("crm.settings.validation.duplicate", {
-            display_name: displayName,
-            items: duplicates.join(", "),
-          }),
-        inUse: (displayName, inUse) =>
-          translate("crm.settings.validation.in_use", {
-            display_name: displayName,
-            items: inUse.join(", "),
-          }),
-        validating: translate("crm.settings.validation.validating"),
-      }),
-    [categoryDisplayName, deals, translate],
+      validateItemsInUse(
+        categories,
+        dealFacets?.category,
+        categoryDisplayName,
+        {
+          duplicate: (displayName, duplicates) =>
+            translate("crm.settings.validation.duplicate", {
+              display_name: displayName,
+              items: duplicates.join(", "),
+            }),
+          inUse: (displayName, inUse) =>
+            translate("crm.settings.validation.in_use", {
+              display_name: displayName,
+              items: inUse.join(", "),
+            }),
+          validating: translate("crm.settings.validation.validating"),
+        },
+      ),
+    [categoryDisplayName, dealFacets, translate],
   );
 
   return (

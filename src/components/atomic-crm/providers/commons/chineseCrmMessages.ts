@@ -231,6 +231,7 @@ export const chineseCrmMessages = {
         action: "归档",
         error: "操作失败：商机未归档",
         list_title: "已归档商机",
+        truncated: "共 %{total} 个已归档商机，显示最近的 %{shown} 个。",
         success: "商机已归档",
         title: "已归档商机",
         view: "查看已归档商机",

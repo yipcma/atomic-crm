@@ -13,6 +13,7 @@ const OPERATORS = new Set([
   "ilike",
   "in",
   "is",
+  "not.is",
   "cs",
 ]);
 
@@ -100,8 +101,35 @@ function buildCondition(
       return `${col} ILIKE ${placeholder(builder, `%${value}%`)}`;
     case "in":
       return `${col} = ANY(${placeholder(builder, parseArrayLiteral(value))})`;
+    // `is` previously ignored its value and always emitted IS NULL, so
+    // `field@is: false` silently meant "is null". It now honours the value,
+    // matching the PostgREST convention the filter keys are modelled on.
     case "is":
-      return `${col} IS NULL`;
+    // The archived-deals list asks for `archived_at@not.is: null`. Without
+    // this the whole key fell through as a column name and the request 400'd
+    // with "Unknown filter column", so the list was not slow -- it was broken.
+    case "not.is": {
+      const negated = op === "not.is";
+      if (value === null || value === "null") {
+        return negated ? `${col} IS NOT NULL` : `${col} IS NULL`;
+      }
+      const truth = value === true || value === "true";
+      const falsehood = value === false || value === "false";
+      if (!truth && !falsehood) {
+        throw new HTTPException(400, {
+          message: `Operator ${op} on ${column} accepts null, true or false`,
+        });
+      }
+      // `IS TRUE` against a non-boolean column is a Postgres type error, which
+      // would surface to the caller as a 500. Reject it here instead.
+      if (meta?.dataType !== "boolean") {
+        throw new HTTPException(400, {
+          message: `Operator ${op} on non-boolean column ${column} accepts only null`,
+        });
+      }
+      const state = truth ? "TRUE" : "FALSE";
+      return negated ? `${col} IS NOT ${state}` : `${col} IS ${state}`;
+    }
     case "cs":
       return `${col} @> ${placeholder(builder, parseArrayLiteral(value))}`;
     case "eq":

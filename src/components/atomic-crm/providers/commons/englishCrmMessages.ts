@@ -214,6 +214,8 @@ export const englishCrmMessages = {
         action: "Archive",
         error: "Error: deal not archived",
         list_title: "Archived Deals",
+        truncated:
+          "Showing the %{shown} most recently archived of %{total} deals.",
         success: "Deal archived",
         title: "Archived Deal",
         view: "View archived deals",

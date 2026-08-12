@@ -12,6 +12,9 @@ import type { Deal } from "../types";
 import { DealCardContent } from "./DealCard";
 import { getRelativeTimeString } from "./dealUtils";
 
+// One card is rendered per deal, so this is a render budget, not a page size.
+const ARCHIVED_PAGE_SIZE = 200;
+
 export const DealArchivedList = () => {
   const translate = useTranslate();
   const [locale = "en"] = useLocaleState();
@@ -21,7 +24,10 @@ export const DealArchivedList = () => {
     total,
     isPending,
   } = useGetList("deals", {
-    pagination: { page: 1, perPage: 1000 },
+    // Bounded because this renders one card per deal and archives only ever
+    // grow. `total` still comes from the server, so the notice below can be
+    // honest about what was left out rather than truncating silently.
+    pagination: { page: 1, perPage: ARCHIVED_PAGE_SIZE },
     sort: { field: "archived_at", order: "DESC" },
     filter: { "archived_at@not.is": null },
   });
@@ -66,6 +72,14 @@ export const DealArchivedList = () => {
           <DialogTitle>
             {translate("resources.deals.archived.list_title")}
           </DialogTitle>
+          {total > archivedLists.length && (
+            <p className="text-sm text-muted-foreground">
+              {translate("resources.deals.archived.truncated", {
+                shown: archivedLists.length,
+                total,
+              })}
+            </p>
+          )}
           <div className="flex flex-col gap-8">
             {Object.entries(archivedListsByDate).map(([date, deals]) => (
               <div key={date} className="flex flex-col gap-4">

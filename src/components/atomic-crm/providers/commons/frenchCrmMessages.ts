@@ -219,6 +219,8 @@ export const frenchCrmMessages = {
         action: "Archiver",
         error: "Erreur : affaire non archivée",
         list_title: "Affaires archivées",
+        truncated:
+          "Affichage des %{shown} affaires archivées les plus récentes sur %{total}.",
         success: "Affaire archivée",
         title: "Affaire archivée",
         view: "Afficher les affaires archivées",
