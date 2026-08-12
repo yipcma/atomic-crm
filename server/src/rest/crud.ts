@@ -145,14 +145,31 @@ export interface ListResult {
   end: number;
 }
 
+/**
+ * Column list for a LIST query, omitting the resource's listExclude columns.
+ *
+ * Intersected with the live catalog so a stale entry in listExclude can never
+ * produce invalid SQL, and falls back to `*` when nothing is excluded.
+ */
+function listSelect(readSource: string, exclude?: string[]): string {
+  if (!exclude?.length) return "*";
+  const available = [...getColumns(readSource).keys()];
+  const kept = available.filter((column) => !exclude.includes(column));
+  // If the catalog is empty or every column was excluded, `*` is the safe
+  // answer rather than emitting `select  from`.
+  if (kept.length === 0 || kept.length === available.length) return "*";
+  return kept.map(quoteIdent).join(", ");
+}
+
 export async function listRecords(
   resource: string,
   { filter, sort, range }: ListQuery,
   organizationId: number,
 ): Promise<ListResult> {
-  const { readSource } = resourceOrThrow(resource);
+  const { readSource, listExclude } = resourceOrThrow(resource);
   const where = buildWhere(readSource, filter);
   const orderBy = buildOrderBy(readSource, sort);
+  const selectList = listSelect(readSource, listExclude);
 
   // Tenant isolation: constrain to the caller's organization. Unconditional by
   // design — assertTenantScoped() proves at boot that every exposed source has
@@ -173,7 +190,7 @@ export async function listRecords(
   const total = countResult.rows[0]?.count ?? 0;
 
   const dataResult = await query(
-    `select * from ${quoteIdent(readSource)} ${clause} ${orderBy} limit ${limit} offset ${start}`,
+    `select ${selectList} from ${quoteIdent(readSource)} ${clause} ${orderBy} limit ${limit} offset ${start}`,
     params,
   );
 

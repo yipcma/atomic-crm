@@ -541,3 +541,95 @@ describe("deal unarchive endpoint", () => {
     assert.equal(res.status, 404);
   });
 });
+
+describe("list column narrowing", () => {
+  // Creates its own contact. An earlier test deletes A.company to check the
+  // cascade blast radius, and that cascade takes A's contacts with it -- so
+  // anything relying on the seeded contact here would run against an empty
+  // tenant and pass or fail for the wrong reason.
+  let contactId: number;
+  before(async () => {
+    const res = await app.request(
+      "/api/contacts",
+      post(A.admin.token, {
+        first_name: "Narrow",
+        last_name: "Target",
+        title: "Tester",
+        background: "some background prose",
+        email_jsonb: [{ email: "narrow@alpha.test", type: "Work" }],
+        phone_jsonb: [{ number: "0123456789", type: "Work" }],
+      }),
+    );
+    contactId = ((await res.json()) as { id: number }).id;
+  });
+
+  // The FTS columns are jsonb_path_query_array(...)::text of the whole email
+  // and phone arrays, re-serialised on every row of every contacts page. They
+  // exist only as ILIKE targets for `q` search; no client reads them.
+  it("omits the derived search columns from list responses", async () => {
+    const res = await app.request("/api/contacts", auth(A.admin.token));
+    assert.equal(res.status, 200);
+    const rows = (await res.json()) as Record<string, unknown>[];
+
+    assert.ok(rows.length > 0, "expected contacts to list");
+    for (const row of rows) {
+      assert.ok(
+        !("email_fts" in row),
+        "email_fts should not be sent to clients",
+      );
+      assert.ok(
+        !("phone_fts" in row),
+        "phone_fts should not be sent to clients",
+      );
+    }
+  });
+
+  it("still returns the columns the list and the CSV export render", async () => {
+    const res = await app.request("/api/contacts", auth(A.admin.token));
+    const [row] = (await res.json()) as Record<string, unknown>[];
+
+    // Narrowing must not cost the export its fields: it fetches through this
+    // same endpoint and needs far more than the table shows.
+    for (const column of [
+      "id",
+      "first_name",
+      "last_name",
+      "title",
+      "company_id",
+      "company_name",
+      "email_jsonb",
+      "phone_jsonb",
+      "background",
+      "tags",
+      "status",
+      "last_seen",
+      "nb_tasks",
+      "organization_id",
+    ]) {
+      assert.ok(column in row, `${column} must still be returned`);
+    }
+  });
+
+  it("keeps full-text search working through the omitted columns", async () => {
+    // The columns are gone from the SELECT, not from the WHERE.
+    const filter = encodeURIComponent(
+      JSON.stringify({ "@or": { "email_fts@ilike": "alpha" } }),
+    );
+    const res = await app.request(
+      `/api/contacts?filter=${filter}`,
+      auth(A.admin.token),
+    );
+
+    assert.equal(res.status, 200, await res.text());
+  });
+
+  it("returns every column from getRecord, which detail views need", async () => {
+    const res = await app.request(
+      `/api/contacts/${contactId}`,
+      auth(A.admin.token),
+    );
+    const row = (await res.json()) as Record<string, unknown>;
+
+    assert.ok("email_fts" in row, "getRecord is not narrowed");
+  });
+});

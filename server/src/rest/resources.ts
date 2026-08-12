@@ -1,13 +1,31 @@
 export interface ResourceDef {
   table: string; // write target
   readSource: string; // table or summary view used for reads
+  /**
+   * Columns to omit from LIST responses (getRecord still returns everything).
+   *
+   * A blocklist rather than a whitelist on purpose. Whitelisting the columns a
+   * list renders would also strip them from the CSV export, which fetches
+   * through the same endpoint and needs far more fields than the table shows --
+   * and a column omitted by mistake fails silently, as a blank cell. Naming the
+   * few provably-unused columns instead keeps new columns working by default.
+   */
+  listExclude?: string[];
 }
 
 // Resources exposed under /api/:resource. Reads for contacts/companies use the
 // summary views (aggregated counts + FTS columns); writes target the base table.
 export const RESOURCES: Record<string, ResourceDef> = {
   companies: { table: "companies", readSource: "companies_summary" },
-  contacts: { table: "contacts", readSource: "contacts_summary" },
+  contacts: {
+    table: "contacts",
+    readSource: "contacts_summary",
+    // Derived search columns: jsonb_path_query_array(...)::text of the whole
+    // email and phone arrays, re-serialised on every row. They exist purely as
+    // ILIKE targets for `q` search (a WHERE clause, not output) and no client
+    // code reads them -- the CSV exporter explicitly deletes them.
+    listExclude: ["email_fts", "phone_fts"],
+  },
   contact_notes: { table: "contact_notes", readSource: "contact_notes" },
   deals: { table: "deals", readSource: "deals" },
   deal_notes: { table: "deal_notes", readSource: "deal_notes" },
