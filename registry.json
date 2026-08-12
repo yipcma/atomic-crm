@@ -186,6 +186,10 @@
           "type": "registry:component"
         },
         {
+          "path": "src/components/atomic-crm/root/routePaths.ts",
+          "type": "registry:component"
+        },
+        {
           "path": "src/components/atomic-crm/root/defaultConfiguration.ts",
           "type": "registry:component"
         },
@@ -467,6 +471,10 @@
         },
         {
           "path": "src/components/atomic-crm/misc/ImageEditorField.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "src/components/atomic-crm/misc/ImageEditorDialog.tsx",
           "type": "registry:component"
         },
         {
