@@ -159,6 +159,7 @@ export const chineseCrmMessages = {
         },
       },
       list: {
+        filtered_empty: "没有符合当前筛选条件的联系人。",
         error_loading: "加载联系人失败",
       },
       bulk_tag: {

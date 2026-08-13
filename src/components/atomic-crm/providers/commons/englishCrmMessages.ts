@@ -139,6 +139,7 @@ export const englishCrmMessages = {
         },
       },
       list: {
+        filtered_empty: "No contacts match the current filters.",
         error_loading: "Error loading contacts",
       },
       bulk_tag: {
