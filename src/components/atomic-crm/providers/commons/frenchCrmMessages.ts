@@ -143,6 +143,7 @@ export const frenchCrmMessages = {
         },
       },
       list: {
+        filtered_empty: "Aucun contact ne correspond aux filtres actuels.",
         error_loading: "Erreur lors du chargement des contacts",
       },
       bulk_tag: {

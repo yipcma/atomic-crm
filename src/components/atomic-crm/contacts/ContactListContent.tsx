@@ -21,10 +21,10 @@ import { Status } from "../misc/Status";
 import { formatRelativeDate } from "../misc/RelativeDate";
 import type { Contact } from "../types";
 import { Avatar } from "./Avatar";
+import { ContactListNoResults } from "./ContactListNoResults";
 import { TagsList } from "./TagsList";
 
 export const ContactListContent = () => {
-  const translate = useTranslate();
   const {
     data: contacts,
     error,
@@ -75,6 +75,10 @@ export const ContactListContent = () => {
     return null;
   }
 
+  if (!contacts.length) {
+    return <ContactListNoResults />;
+  }
+
   return (
     <div className="md:divide-y">
       {contacts.map((contact) => (
@@ -85,14 +89,6 @@ export const ContactListContent = () => {
           />
         </RecordContextProvider>
       ))}
-
-      {contacts.length === 0 && (
-        <div className="p-4">
-          <div className="text-muted-foreground">
-            {translate("resources.contacts.empty.title", {})}
-          </div>
-        </div>
-      )}
     </div>
   );
 };
@@ -236,13 +232,7 @@ export const ContactListContentMobile = () => {
           <ContactItemContentMobile contact={contact} />
         </RecordContextProvider>
       ))}
-      {contacts.length === 0 && (
-        <div className="p-4">
-          <div className="text-muted-foreground">
-            {translate("resources.contacts.empty.title")}
-          </div>
-        </div>
-      )}
+      {contacts.length === 0 && <ContactListNoResults />}
     </div>
   );
 };
