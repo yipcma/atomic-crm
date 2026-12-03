@@ -19,6 +19,7 @@ import {
   type SaleRow,
 } from "../services/salesUser.js";
 import { isEmailEnabled, sendPasswordResetEmail } from "../email.js";
+import { missionOverview } from "../services/missionOverview.js";
 import { dataRoutes } from "./data.js";
 import {
   DEFAULT_MAX_RESULTS,
@@ -250,6 +251,11 @@ protectedRoutes.get("/global_search", async (c) => {
     viewerOf(c.get("sale")),
   );
   return c.json(results);
+});
+
+protectedRoutes.get("/mission_overview", async (c) => {
+  const sale = c.get("sale");
+  return c.json(await missionOverview(sale.organization_id, viewerOf(sale)));
 });
 
 // Merge two contacts (formerly the "merge_contacts" edge function).

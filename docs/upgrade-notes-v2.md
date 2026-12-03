@@ -81,3 +81,12 @@ snaps back. Company deal counts only include deals the viewer may see.
 
 Known gaps: import/export and contact merge do not yet carry `pillar` or
 `confidential`; deals without a configured pillar list still use free text.
+
+## Mission dashboard (Phase 3)
+
+The dashboard gains a Mission overview card: pipeline by pillar and stage,
+deals closing within 30 days or overdue, deals with no update for 30 days, and
+overdue tasks (admins see every owner, everyone else only their own). It reads
+`GET /api/mission_overview`, which applies the same visibility rule as the deal
+list, so confidential deals and their amounts never show to people who cannot
+open them. No migration. The card is hidden on the demo data provider.

@@ -5,6 +5,7 @@ import { DashboardActivityLog } from "./DashboardActivityLog";
 import { DashboardStepper } from "./DashboardStepper";
 import { DealsChart } from "./DealsChart";
 import { HotContacts } from "./HotContacts";
+import { MissionOverview } from "./MissionOverview";
 import { MentionsList } from "./MentionsList";
 import { TasksList } from "./TasksList";
 
@@ -52,6 +53,7 @@ export const Dashboard = () => {
       </div>
       <div className="md:col-span-6">
         <div className="flex flex-col gap-6">
+          {totalDeal ? <MissionOverview /> : null}
           {totalDeal ? <DealsChart /> : null}
           <MentionsList />
           <DashboardActivityLog />
