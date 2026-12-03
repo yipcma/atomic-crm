@@ -42,6 +42,7 @@ function toIdentity(sale: SaleRow, superAdmin: boolean) {
     fullName: `${sale.first_name} ${sale.last_name}`,
     avatar,
     administrator: sale.administrator,
+    role: sale.role,
     super_admin: superAdmin,
   };
 }

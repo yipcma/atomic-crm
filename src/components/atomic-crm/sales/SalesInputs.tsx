@@ -1,8 +1,15 @@
 import { email, required, useGetIdentity, useRecordContext } from "ra-core";
 import { BooleanInput } from "@/components/admin/boolean-input";
+import { SelectInput } from "@/components/admin/select-input";
 import { TextInput } from "@/components/admin/text-input";
 
 import type { Sale } from "../types";
+
+const ROLE_CHOICES = [
+  { id: "admin", name: "resources.sales.roles.admin" },
+  { id: "contributor", name: "resources.sales.roles.contributor" },
+  { id: "viewer", name: "resources.sales.roles.viewer" },
+];
 
 export function SalesInputs() {
   const { identity } = useGetIdentity();
@@ -16,9 +23,11 @@ export function SalesInputs() {
         validate={[required(), email()]}
         helperText={false}
       />
-      <BooleanInput
-        source="administrator"
-        readOnly={record?.id === identity?.id}
+      <SelectInput
+        source="role"
+        choices={ROLE_CHOICES}
+        defaultValue="contributor"
+        disabled={record?.id === identity?.id}
         helperText={false}
       />
       <BooleanInput

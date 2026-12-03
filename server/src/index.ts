@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { env } from "./env.js";
+import { enforceRole } from "./auth/permissions.js";
 import { query } from "./db.js";
 import { getColumns, hasColumn, loadColumns } from "./columns.js";
 import { assertTenantScoped } from "./rest/resources.js";
@@ -91,6 +92,7 @@ app.route("/storage", storageRoutes);
 
 // Everything else under /api requires a valid bearer token.
 app.use("/api/*", requireAuth);
+app.use("/api/*", enforceRole);
 app.route("/api/admin", adminRoutes);
 app.route("/api", protectedRoutes);
 

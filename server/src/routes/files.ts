@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { requireAuth } from "../auth/middleware.js";
+import { enforceRole } from "../auth/permissions.js";
 import { contentTypeFor, readStoredFile, saveFile } from "../storage.js";
 
 export const storageRoutes = new Hono();
@@ -28,7 +29,7 @@ const ALLOWED_UPLOAD_TYPES: Record<string, string> = {
 };
 
 // Upload an attachment; returns the stored path and browser-facing URL.
-storageRoutes.post("/upload", requireAuth, async (c) => {
+storageRoutes.post("/upload", requireAuth, enforceRole, async (c) => {
   const body = await c.req.parseBody();
   const file = body.file;
   if (!(file instanceof File)) {

@@ -4,10 +4,12 @@ import { query } from "../db.js";
 import { isSuperAdmin } from "../env.js";
 import { verifyAccessToken } from "./jwt.js";
 import type { CurrentSale } from "./context.js";
+import { requireCapability, type Role } from "./permissions.js";
 
 interface SaleRow {
   id: number;
   administrator: boolean;
+  role: Role;
   disabled: boolean;
   organization_id: number;
   email: string;
@@ -20,7 +22,7 @@ export { isSuperAdmin };
 
 async function loadSale(userId: string): Promise<SaleRow | undefined> {
   const { rows } = await query<SaleRow>(
-    `select s.id, s.administrator, s.disabled, s.organization_id, s.email,
+    `select s.id, s.administrator, s.role, s.disabled, s.organization_id, s.email,
             o.disabled as org_disabled, u.credential_version
      from public.sales s
      join public.organizations o on o.id = s.organization_id
@@ -67,7 +69,8 @@ export const requireAuth: MiddlewareHandler = async (c, next) => {
 
   const sale: CurrentSale = {
     id: row.id,
-    administrator: row.administrator,
+    administrator: row.role === "admin",
+    role: row.role,
     disabled: row.disabled,
     organization_id: row.organization_id,
     email: row.email,
@@ -79,7 +82,5 @@ export const requireAuth: MiddlewareHandler = async (c, next) => {
 };
 
 export function requireAdmin(c: Context): void {
-  if (!c.get("sale")?.administrator) {
-    throw new HTTPException(403, { message: "Administrator access required" });
-  }
+  requireCapability(c, "manage");
 }

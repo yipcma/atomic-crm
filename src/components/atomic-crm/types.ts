@@ -25,13 +25,17 @@ export type SalesFormData = {
   first_name: string;
   last_name: string;
   administrator: boolean;
+  role?: SalesRole;
   disabled: boolean;
 };
+
+export type SalesRole = "admin" | "contributor" | "viewer";
 
 export type Sale = {
   first_name: string;
   last_name: string;
   administrator: boolean;
+  role?: SalesRole;
   avatar?: RAFile;
   disabled?: boolean;
   user_id: string;

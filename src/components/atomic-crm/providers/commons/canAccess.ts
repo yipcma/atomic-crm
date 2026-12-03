@@ -7,6 +7,8 @@ type CanAccessParams<
   record?: RecordType;
 };
 
+const READ_ACTIONS = new Set(["list", "show", "read", "export"]);
+
 export const canAccess = <
   RecordType extends Record<string, any> = Record<string, any>,
 >(
@@ -15,6 +17,11 @@ export const canAccess = <
 ) => {
   if (role === "admin") {
     return true;
+  }
+
+  // Viewers are read-only; the server enforces the same rule on every route.
+  if (role === "viewer" && !READ_ACTIONS.has(params.action)) {
+    return false;
   }
 
   // Non admins can't access the sales resource

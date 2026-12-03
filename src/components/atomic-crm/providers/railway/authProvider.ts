@@ -16,6 +16,7 @@ export interface Identity {
   fullName: string;
   avatar?: string;
   administrator: boolean;
+  role?: "admin" | "contributor" | "viewer";
   super_admin?: boolean;
 }
 
@@ -71,10 +72,13 @@ export async function getIsInitialized(): Promise<boolean> {
   return json.is_initialized;
 }
 
+// Identities cached before roles existed only carry the boolean.
+function roleOf(identity: Identity | null | undefined): string {
+  return identity?.role ?? (identity?.administrator ? "admin" : "contributor");
+}
+
 export async function getSignupAllowed(): Promise<boolean> {
-  const { json } = await apiJson<{ allow_signup?: boolean }>(
-    "/api/init-state",
-  );
+  const { json } = await apiJson<{ allow_signup?: boolean }>("/api/init-state");
   return json.allow_signup !== false;
 }
 
@@ -152,13 +156,12 @@ export const getAuthProvider = (): AuthProvider => ({
 
   async getPermissions() {
     const identity = getCachedIdentity();
-    return identity?.administrator ? "admin" : "user";
+    return roleOf(identity);
   },
 
   async canAccess(params) {
     if (!(await getIsInitialized())) return false;
     const identity = getCachedIdentity() ?? (await loadIdentity());
-    const role = identity.administrator ? "admin" : "user";
-    return canAccess(role, params as any);
+    return canAccess(roleOf(identity), params as any);
   },
 });

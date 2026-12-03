@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { query } from "../db.js";
 import { requireAdmin } from "../auth/middleware.js";
+import { isRole, type Role } from "../auth/permissions.js";
 import { signInviteToken, signSignupInviteToken } from "../auth/jwt.js";
 import {
   createSalesUser,
@@ -19,6 +20,12 @@ import {
   type SearchResourceName,
 } from "../services/globalSearch.js";
 
+function assertValidRole(role: unknown): void {
+  if (role !== undefined && !isRole(role)) {
+    throw new HTTPException(400, { message: "Unknown role" });
+  }
+}
+
 function identityFrom(sale: SaleRow, superAdmin: boolean) {
   const avatar =
     sale.avatar && typeof sale.avatar === "object"
@@ -29,6 +36,7 @@ function identityFrom(sale: SaleRow, superAdmin: boolean) {
     fullName: `${sale.first_name} ${sale.last_name}`,
     avatar,
     administrator: sale.administrator,
+    role: sale.role,
     super_admin: superAdmin,
   };
 }
@@ -56,16 +64,19 @@ protectedRoutes.post("/users", async (c) => {
     first_name: string;
     last_name: string;
     administrator?: boolean;
+    role?: Role;
     disabled?: boolean;
     avatar?: unknown;
     password?: string;
   }>();
+  assertValidRole(body.role);
 
   const { sale } = await createSalesUser({
     email: body.email,
     first_name: body.first_name,
     last_name: body.last_name,
     administrator: body.administrator ?? false,
+    role: body.role,
     disabled: body.disabled ?? false,
     avatar: body.avatar,
     password: body.password,
@@ -103,9 +114,11 @@ protectedRoutes.patch("/users", async (c) => {
     first_name?: string;
     last_name?: string;
     administrator?: boolean;
+    role?: Role;
     disabled?: boolean;
     avatar?: unknown;
   }>();
+  assertValidRole(body.role);
 
   const sale = await updateSalesUser(
     String(body.sales_id),
@@ -114,6 +127,7 @@ protectedRoutes.patch("/users", async (c) => {
       first_name: body.first_name,
       last_name: body.last_name,
       administrator: body.administrator,
+      role: body.role,
       disabled: body.disabled,
       avatar: body.avatar,
     },

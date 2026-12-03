@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { HTTPException } from "hono/http-exception";
-import { query, withTransaction } from "../db.js";
+import { query, withTransaction, type PoolClient } from "../db.js";
 import { isSuperAdmin } from "../env.js";
 import { hashPassword } from "../auth/password.js";
+import type { Role } from "../auth/permissions.js";
 
 export interface SaleRow {
   id: number;
@@ -10,6 +11,7 @@ export interface SaleRow {
   last_name: string;
   email: string;
   administrator: boolean;
+  role: Role;
   disabled: boolean;
   avatar: unknown;
   user_id: string;
@@ -40,6 +42,8 @@ export interface CreateSalesInput {
   first_name: string;
   last_name: string;
   administrator: boolean;
+  // Wins over `administrator` when both are given.
+  role?: Role;
   organizationId: number;
   disabled?: boolean;
   avatar?: unknown;
@@ -68,8 +72,8 @@ export async function createSalesUser(
     const userId = user.rows[0].id;
     const created = await client.query<SaleRow>(
       `insert into public.sales
-        (first_name, last_name, email, user_id, administrator, disabled, avatar, organization_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8)
+        (first_name, last_name, email, user_id, administrator, role, disabled, avatar, organization_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        returning *`,
       [
         input.first_name,
@@ -77,6 +81,7 @@ export async function createSalesUser(
         input.email,
         userId,
         input.administrator,
+        input.role ?? (input.administrator ? "admin" : "contributor"),
         input.disabled ?? false,
         input.avatar ?? null,
         input.organizationId,
@@ -96,6 +101,7 @@ export interface UpdateSalesInput {
   first_name?: string;
   last_name?: string;
   administrator?: boolean;
+  role?: Role;
   disabled?: boolean;
   avatar?: unknown;
 }
@@ -105,9 +111,31 @@ const UPDATABLE_SALE_FIELDS = [
   "first_name",
   "last_name",
   "administrator",
+  "role",
   "disabled",
   "avatar",
 ] as const;
+
+// An organization with no active administrator cannot be managed by anyone but
+// the platform operator, so demoting, disabling or deleting the last one is
+// refused. Locking the other admins serialises two admins removing each other.
+async function assertAnotherActiveAdmin(
+  client: PoolClient,
+  organizationId: number,
+  exceptSaleId: number,
+): Promise<void> {
+  const { rows } = await client.query(
+    `select id from public.sales
+     where organization_id = $1 and role = 'admin' and not disabled and id <> $2
+     for update`,
+    [organizationId, exceptSaleId],
+  );
+  if (rows.length === 0) {
+    throw new HTTPException(409, {
+      message: "An organization needs at least one active administrator",
+    });
+  }
+}
 
 export async function updateSalesUser(
   saleId: string,
@@ -144,11 +172,29 @@ export async function updateSalesUser(
       );
     }
 
+    // The legacy boolean maps onto the role it implies.
+    const role: Role | undefined =
+      patch.role ??
+      (patch.administrator === undefined
+        ? undefined
+        : patch.administrator
+          ? "admin"
+          : sale.role === "admin"
+            ? "contributor"
+            : sale.role);
+    const nextRole = role ?? sale.role;
+    const nextDisabled = patch.disabled ?? sale.disabled;
+    const wasActiveAdmin = sale.role === "admin" && !sale.disabled;
+    if (wasActiveAdmin && (nextRole !== "admin" || nextDisabled)) {
+      await assertAnotherActiveAdmin(client, organizationId, sale.id);
+    }
+
+    const effective = { ...patch, role, administrator: undefined };
     const assignments: string[] = [];
     const values: unknown[] = [];
     for (const field of UPDATABLE_SALE_FIELDS) {
-      if (patch[field] !== undefined) {
-        values.push(patch[field]);
+      if (effective[field] !== undefined) {
+        values.push(effective[field]);
         assignments.push(`${field} = $${values.length}`);
       }
     }
@@ -203,10 +249,11 @@ export async function deleteSalesUser(
     const { rows } = await client.query<{
       id: number;
       user_id: string;
-      administrator: boolean;
+      role: Role;
+      disabled: boolean;
       organization_id: number;
     }>(
-      "select id, user_id, administrator, organization_id from public.sales where id = $1",
+      "select id, user_id, role, disabled, organization_id from public.sales where id = $1",
       [saleId],
     );
     const sale = rows[0];
@@ -218,16 +265,8 @@ export async function deleteSalesUser(
         message: "You cannot delete your own account",
       });
     }
-    if (sale.administrator) {
-      const { rows: adminRows } = await client.query<{ count: number }>(
-        "select count(*)::int as count from public.sales where administrator = true and organization_id = $1",
-        [organizationId],
-      );
-      if ((adminRows[0]?.count ?? 0) <= 1) {
-        throw new HTTPException(400, {
-          message: "Cannot delete the last administrator",
-        });
-      }
+    if (sale.role === "admin" && !sale.disabled) {
+      await assertAnotherActiveAdmin(client, organizationId, sale.id);
     }
 
     for (const table of OWNED_TABLES) {

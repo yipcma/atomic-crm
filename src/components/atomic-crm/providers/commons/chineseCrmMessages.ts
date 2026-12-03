@@ -309,9 +309,15 @@ export const chineseCrmMessages = {
         last_name: "姓",
         email: "邮箱",
         administrator: "管理员",
+        role: "角色",
         disabled: "已停用",
         secondary_email: "备用邮箱",
         secondary_emails: "备用邮箱",
+      },
+      roles: {
+        admin: "管理员",
+        contributor: "协作者",
+        viewer: "只读成员",
       },
       create: {
         error: "创建用户时出错。",
@@ -494,7 +500,8 @@ export const chineseCrmMessages = {
     },
     data_import: {
       button: "导入 CSV",
-      complete: "导入完成。成功导入 %{importCount} 条记录，失败 %{errorCount} 条",
+      complete:
+        "导入完成。成功导入 %{importCount} 条记录，失败 %{errorCount} 条",
       csv_file: "CSV 文件",
       error: "文件导入失败，请确认上传的是有效的 CSV 文件。",
       in_progress: "正在导入…",
@@ -506,7 +513,8 @@ export const chineseCrmMessages = {
       sample_hint: "这是一份可作为模板使用的 CSV 示例文件",
       start: "开始导入",
       stop: "停止导入",
-      stopped: "导入已停止。成功导入 %{importCount} 条记录，失败 %{errorCount} 条",
+      stopped:
+        "导入已停止。成功导入 %{importCount} 条记录，失败 %{errorCount} 条",
       title: "导入数据",
     },
     search: {

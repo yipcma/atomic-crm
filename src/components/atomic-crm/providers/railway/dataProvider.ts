@@ -324,8 +324,15 @@ const getDataProviderWithCustomMethods = () => ({
     id: Identifier,
     data: Partial<Omit<SalesFormData, "password">>,
   ) {
-    const { email, first_name, last_name, administrator, avatar, disabled } =
-      data;
+    const {
+      email,
+      first_name,
+      last_name,
+      administrator,
+      role,
+      avatar,
+      disabled,
+    } = data;
     const { json } = await apiJson<{ data: Sale }>(
       "/api/users",
       jsonRequest("PATCH", {
@@ -334,6 +341,7 @@ const getDataProviderWithCustomMethods = () => ({
         first_name,
         last_name,
         administrator,
+        role,
         disabled,
         avatar,
       }),

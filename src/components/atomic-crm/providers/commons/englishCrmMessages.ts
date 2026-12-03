@@ -293,7 +293,13 @@ export const englishCrmMessages = {
         secondary_email: "Secondary email",
         secondary_emails: "Secondary emails",
         administrator: "Admin",
+        role: "Role",
         disabled: "Disabled",
+      },
+      roles: {
+        admin: "Admin",
+        contributor: "Contributor",
+        viewer: "Viewer",
       },
       create: {
         error: "An error occurred while creating the user.",

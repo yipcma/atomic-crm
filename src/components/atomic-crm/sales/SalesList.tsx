@@ -82,6 +82,11 @@ const OptionsField = (_props: { label?: string | boolean }) => {
           {translate("resources.sales.fields.administrator")}
         </Badge>
       )}
+      {record.role === "viewer" && (
+        <Badge variant="outline">
+          {translate("resources.sales.roles.viewer")}
+        </Badge>
+      )}
       {record.disabled && (
         <Badge
           variant="outline"
