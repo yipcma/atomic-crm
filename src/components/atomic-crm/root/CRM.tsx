@@ -7,6 +7,7 @@ import type {
 import { CustomRoutes, localStorageStore, Resource } from "ra-core";
 import { useEffect, useMemo } from "react";
 import { Route } from "react-router";
+import { AuditLogPage } from "../misc/AuditLogPage";
 import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
@@ -259,6 +260,7 @@ const DesktopAdmin = (
         <Route path={SettingsPage.path} element={<SettingsPage />} />
         <Route path={ImportPage.path} element={<ImportPage />} />
         <Route path={ChangelogPage.path} element={<ChangelogPage />} />
+        <Route path={AuditLogPage.path} element={<AuditLogPage />} />
         <Route
           path={SuperAdminOrganizations.path}
           element={<SuperAdminOrganizations />}
@@ -341,6 +343,7 @@ const MobileAdmin = (
             element={<SettingsPageMobile />}
           />
           <Route path={ChangelogPage.path} element={<ChangelogPage />} />
+          <Route path={AuditLogPage.path} element={<AuditLogPage />} />
           <Route
             path={SuperAdminOrganizations.path}
             element={<SuperAdminOrganizations />}

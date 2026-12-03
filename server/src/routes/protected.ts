@@ -1,4 +1,5 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
+import { listAudit, recordAudit } from "../services/audit.js";
 import {
   assertReferencesOwned,
   canonicalizeReferences,
@@ -37,6 +38,23 @@ async function ownedAvatar(avatar: unknown, organizationId: number) {
   return canonical;
 }
 
+async function audit(
+  c: Context,
+  action: string,
+  recordId: string | number,
+  detail: Record<string, unknown> = {},
+): Promise<void> {
+  const sale = c.get("sale");
+  await recordAudit({
+    organizationId: sale.organization_id,
+    actorSaleId: sale.id,
+    action,
+    resource: "sales",
+    recordId,
+    detail,
+  });
+}
+
 function identityFrom(sale: SaleRow, superAdmin: boolean) {
   const avatar =
     sale.avatar && typeof sale.avatar === "object"
@@ -65,6 +83,15 @@ protectedRoutes.get("/auth/identity", async (c) => {
     throw new HTTPException(404, { message: "Account not found" });
   }
   return c.json(identityFrom(rows[0], c.get("sale").superAdmin));
+});
+
+// Admin-only change history, newest first. `before` pages by entry id.
+protectedRoutes.get("/audit_log", async (c) => {
+  requireAdmin(c);
+  const limit = Math.min(Math.max(Number(c.req.query("limit")) || 50, 1), 200);
+  const before = Number(c.req.query("before")) || undefined;
+  const rows = await listAudit(c.get("sale").organization_id, limit, before);
+  return c.json({ data: rows });
 });
 
 // Create an account manager (formerly the "users" edge function, POST).
@@ -96,6 +123,7 @@ protectedRoutes.post("/users", async (c) => {
 
   // The new user has no usable password yet; they set one via this invite token.
   const inviteToken = await signInviteToken(sale.user_id);
+  await audit(c, "user.create", sale.id, { role: body.role ?? "contributor" });
   return c.json({ data: sale, invite_token: inviteToken }, 201);
 });
 
@@ -113,6 +141,7 @@ protectedRoutes.delete("/users/:id", async (c) => {
   requireAdmin(c);
   const sale = c.get("sale");
   await deleteSalesUser(c.req.param("id"), sale.id, sale.organization_id);
+  await audit(c, "user.delete", c.req.param("id"));
   return c.json({ data: { id: c.req.param("id") } });
 });
 
@@ -145,6 +174,11 @@ protectedRoutes.patch("/users", async (c) => {
     c.get("sale").organization_id,
   );
 
+  await audit(c, "user.update", body.sales_id, {
+    fields: Object.keys(body).filter((key) => key !== "sales_id"),
+    role: body.role,
+    disabled: body.disabled,
+  });
   return c.json({ data: sale });
 });
 
@@ -161,6 +195,7 @@ protectedRoutes.patch("/update_password", async (c) => {
   }
   const userId = await saleUserId(targetId, current.organization_id);
   const inviteToken = await signInviteToken(userId);
+  await audit(c, "user.password_reset", targetId);
 
   if (isEmailEnabled()) {
     const { rows } = await query<{ email: string }>(

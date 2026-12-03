@@ -11,6 +11,7 @@ import {
 } from "../rest/crud.js";
 import { query } from "../db.js";
 import { requireAdmin } from "../auth/middleware.js";
+import { recordAudit } from "../services/audit.js";
 import {
   assertReferencesOwned,
   canonicalizeReferences,
@@ -205,6 +206,13 @@ dataRoutes.post("/:resource", async (c) => {
   const body = canonicalizeReferences(await c.req.json());
   await assertReferencesOwned(body, ctx.organizationId);
   const row = await createRecord(resource, body, ctx, HOOKS[resource]);
+  await recordAudit({
+    organizationId: ctx.organizationId,
+    actorSaleId: ctx.saleId,
+    action: "create",
+    resource,
+    recordId: row.id as number,
+  });
   return c.json(await signReferences(row, ctx.organizationId), 201);
 });
 
@@ -221,6 +229,14 @@ dataRoutes.put("/:resource/:id", async (c) => {
     ctx,
     HOOKS[resource],
   );
+  await recordAudit({
+    organizationId: ctx.organizationId,
+    actorSaleId: ctx.saleId,
+    action: "update",
+    resource,
+    recordId: c.req.param("id"),
+    detail: { fields: Object.keys(body) },
+  });
   return c.json(await signReferences(row, ctx.organizationId));
 });
 
@@ -237,5 +253,12 @@ dataRoutes.delete("/:resource/:id", async (c) => {
     ctx,
     HOOKS[resource],
   );
+  await recordAudit({
+    organizationId: ctx.organizationId,
+    actorSaleId: ctx.saleId,
+    action: "delete",
+    resource,
+    recordId: c.req.param("id"),
+  });
   return c.json(row);
 });

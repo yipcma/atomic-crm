@@ -1,4 +1,12 @@
-import { FileText, Import, Settings, Shield, User, Users } from "lucide-react";
+import {
+  FileText,
+  History,
+  Import,
+  Settings,
+  Shield,
+  User,
+  Users,
+} from "lucide-react";
 import { CanAccess, useGetIdentity, useTranslate, useUserMenu } from "ra-core";
 import { Link, matchPath, useLocation } from "react-router";
 import { RefreshButton } from "@/components/admin/refresh-button";
@@ -95,6 +103,7 @@ const Header = () => {
                   <CanAccess resource="configuration" action="edit">
                     <SettingsMenu />
                   </CanAccess>
+                  <AuditLogMenu />
                   <SuperAdminMenu />
                   <ImportFromJsonMenuItem />
                   <ChangelogMenuItem />
@@ -176,6 +185,27 @@ const SettingsMenu = () => {
     >
       <Settings />
       {translate("crm.settings.title")}
+    </DropdownMenuItem>
+  );
+};
+
+const AuditLogMenu = () => {
+  const translate = useTranslate();
+  const { identity } = useGetIdentity();
+  const userMenuContext = useUserMenu();
+  if (!userMenuContext) {
+    throw new Error("<AuditLogMenu> must be used inside <UserMenu>");
+  }
+  if ((identity as Identity | undefined)?.administrator !== true) {
+    return null;
+  }
+  return (
+    <DropdownMenuItem
+      onClick={userMenuContext.onClose}
+      render={<Link to="/audit-log" className="flex items-center gap-2" />}
+    >
+      <History />
+      {translate("crm.audit_log.title", { _: "Activity history" })}
     </DropdownMenuItem>
   );
 };

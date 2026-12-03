@@ -29,6 +29,7 @@ const TENANT_TABLES = [
   "organizations",
   "users",
   "attachments",
+  "audit_log",
 ];
 
 export async function resetDb(): Promise<void> {
