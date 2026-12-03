@@ -29,7 +29,8 @@ It exposes `DATABASE_URL` for reference by other services.
   | `JWT_SECRET` | a long random string (e.g. `openssl rand -hex 32`) |
   | `PORT` | `3000` |
   | `STORAGE_DIR` | `/data/attachments` |
-  | `ENRICH_AVATARS` | `true` (set `false` to skip gravatar/favicon lookups) |
+  | `ENRICH_AVATARS` | `false` (default). Set `true` to look up gravatar and favicons; this sends a hash of contact emails and company domains to third parties |
+  | `ALLOW_SELF_SIGNUP` | `true` (default). Set `false` in production once your organizations exist, to close the open "create an organization" route |
   | `APP_URL` | your `web` public URL, e.g. `https://your-crm.example.com` (used in email links) |
   | `RESEND_API_KEY` | optional — a [Resend](https://resend.com) API key to enable password-reset and email-verification emails |
   | `EMAIL_FROM` | optional — sender, e.g. `Leaf CRM <noreply@yourdomain.com>` |

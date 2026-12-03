@@ -30,10 +30,7 @@ const WORD = /[\p{L}\p{N}]+/gu;
 // Lowercased, accents folded, split on anything that is not a letter or digit:
 // the same normalisation the search dialog uses to highlight matches.
 export function getSearchTerms(text: string): string[] {
-  const normalized = text
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase();
+  const normalized = text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   return [...new Set(normalized.match(WORD) ?? [])].slice(0, MAX_TERMS);
 }
 
@@ -148,10 +145,9 @@ export async function globalSearch(
 
   const perResource = await Promise.all(
     [...new Set(resources)].map(async (resource) => {
-      const { rows } = await query<SearchResult & { date: string | Date | null }>(
-        buildBranchQuery(resource, terms, limitParam),
-        params,
-      );
+      const { rows } = await query<
+        SearchResult & { date: string | Date | null }
+      >(buildBranchQuery(resource, terms, limitParam), params);
       return rows.map((row) => ({
         ...row,
         date: row.date == null ? null : new Date(row.date).toISOString(),

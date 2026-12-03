@@ -24,8 +24,13 @@ export const env = {
     .split(",")
     .map((email) => email.trim().toLowerCase())
     .filter(Boolean),
-  // Best-effort avatar/logo enrichment via favicon/gravatar lookups.
-  enrichAvatars: process.env.ENRICH_AVATARS !== "false",
+  // Best-effort avatar/logo enrichment via favicon/gravatar lookups. Opt-in:
+  // it sends a hash of every contact's email (and every company domain) to a
+  // third party, so it stays off unless an operator turns it on.
+  enrichAvatars: process.env.ENRICH_AVATARS === "true",
+  // The open "create an organization" route. Turn it off once the intended
+  // organizations exist, so a stranger cannot mint tenants on this deployment.
+  allowSelfSignup: process.env.ALLOW_SELF_SIGNUP !== "false",
   // Auth rate limits. Defaults are the production values; they are configurable
   // because an e2e run drives every signup and login from a single address and
   // would otherwise throttle itself. Raise them for test stacks rather than

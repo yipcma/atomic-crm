@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { TextInput } from "@/components/admin/text-input";
 import { Notification } from "@/components/admin/notification";
 import { useConfigurationContext } from "@/components/atomic-crm/root/ConfigurationContext.tsx";
+import { getSignupAllowed } from "../providers/railway/authProvider";
 import { ForgotPasswordDialog } from "./ForgotPasswordDialog";
 
 /**
@@ -22,12 +23,20 @@ export const LoginPage = (props: { redirectTo?: string }) => {
   const { redirectTo } = props;
   const [loading, setLoading] = useState(false);
   const [forgotOpen, setForgotOpen] = useState(false);
+  const [signupAllowed, setSignupAllowed] = useState(true);
   const hasDisplayedRecoveryNotification = useRef(false);
   const location = useLocation();
   const navigate = useNavigate();
   const login = useLogin();
   const notify = useNotify();
   const translate = useTranslate();
+
+  useEffect(() => {
+    // Hide the "create an organization" link when the server has turned it off.
+    getSignupAllowed()
+      .then(setSignupAllowed)
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);
@@ -168,14 +177,16 @@ export const LoginPage = (props: { redirectTo?: string }) => {
                 _: "Forgot password?",
               })}
             </button>
-            <Link
-              to="/sign-up"
-              className="block w-full text-sm text-center text-muted-foreground hover:underline"
-            >
-              {translate("crm.auth.create_organization_link", {
-                _: "Create an organization",
-              })}
-            </Link>
+            {signupAllowed && (
+              <Link
+                to="/sign-up"
+                className="block w-full text-sm text-center text-muted-foreground hover:underline"
+              >
+                {translate("crm.auth.create_organization_link", {
+                  _: "Create an organization",
+                })}
+              </Link>
+            )}
           </div>
         </div>
       </div>

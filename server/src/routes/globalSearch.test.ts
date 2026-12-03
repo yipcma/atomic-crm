@@ -2,12 +2,7 @@ import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { app } from "../index.js";
 import { assertMigratedTo, closeDb } from "../test/db.js";
-import {
-  auth,
-  put,
-  seedTwoOrgs,
-  type OrgFixture,
-} from "../test/fixtures.js";
+import { auth, put, seedTwoOrgs, type OrgFixture } from "../test/fixtures.js";
 
 let A: OrgFixture;
 let B: OrgFixture;

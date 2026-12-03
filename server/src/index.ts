@@ -36,7 +36,10 @@ app.get("/api/init-state", async (c) => {
   const { rows } = await query<{ count: number }>(
     "select count(*)::int as count from public.sales",
   );
-  return c.json({ is_initialized: (rows[0]?.count ?? 0) > 0 });
+  return c.json({
+    is_initialized: (rows[0]?.count ?? 0) > 0,
+    allow_signup: env.allowSelfSignup,
+  });
 });
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;

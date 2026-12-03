@@ -71,6 +71,13 @@ export async function getIsInitialized(): Promise<boolean> {
   return json.is_initialized;
 }
 
+export async function getSignupAllowed(): Promise<boolean> {
+  const { json } = await apiJson<{ allow_signup?: boolean }>(
+    "/api/init-state",
+  );
+  return json.allow_signup !== false;
+}
+
 async function loadIdentity(): Promise<Identity> {
   const { json } = await apiJson<Identity>("/api/auth/identity");
   cacheIdentity(json);

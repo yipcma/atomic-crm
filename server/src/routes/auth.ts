@@ -23,6 +23,7 @@ import {
   sendVerificationEmail,
 } from "../email.js";
 import { isSuperAdmin } from "../auth/middleware.js";
+import { env } from "../env.js";
 
 interface UserRow {
   id: string;
@@ -141,6 +142,9 @@ authRoutes.post("/refresh", async (c) => {
 
 // Open self-serve sign-up: creates a NEW organization and its first admin.
 authRoutes.post("/signup", async (c) => {
+  if (!env.allowSelfSignup) {
+    throw new HTTPException(403, { message: "Sign-up is disabled" });
+  }
   const { email, password, first_name, last_name, organization_name } =
     await c.req.json<{
       email?: string;
