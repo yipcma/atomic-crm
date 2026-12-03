@@ -13,6 +13,7 @@ import { CreateButton } from "@/components/admin/create-button";
 import { ExportButton } from "@/components/admin/export-button";
 import { List } from "@/components/admin/list";
 import { ReferenceInput } from "@/components/admin/reference-input";
+import { SelectInput } from "@/components/admin/select-input";
 import { FilterButton } from "@/components/admin/filter-form";
 import { SearchInput } from "@/components/admin/search-input";
 
@@ -30,7 +31,7 @@ import { OnlyMineInput } from "./OnlyMineInput";
 
 const DealList = () => {
   const { identity } = useGetIdentity();
-  const { dealCategories } = useConfigurationContext();
+  const { dealCategories, dealPillars } = useConfigurationContext();
   const translate = useTranslate();
   const { canAccess: canAccessSalesList, isPending } = useCanAccess({
     resource: "sales",
@@ -47,6 +48,19 @@ const DealList = () => {
         placeholder={translate("resources.deals.fields.company_id")}
       />
     </ReferenceInput>,
+    ...(dealPillars.length > 0
+      ? [
+          <SelectInput
+            key="pillar"
+            source="pillar"
+            label={false}
+            emptyText={translate("resources.deals.fields.pillar")}
+            choices={dealPillars}
+            optionText="label"
+            optionValue="value"
+          />,
+        ]
+      : []),
     <WrapperField
       source="categories@ov"
       label="resources.deals.fields.categories"

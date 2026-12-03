@@ -54,7 +54,8 @@ export const DealShow = ({ open, id }: { open: boolean; id?: string }) => {
 
 const DealShowContent = () => {
   const translate = useTranslate();
-  const { dealStages, dealCategories, currency } = useConfigurationContext();
+  const { dealStages, dealCategories, dealPillars, currency } =
+    useConfigurationContext();
   const record = useRecordContext<Deal>();
   if (!record) return null;
   const closingDate = record.expected_closing_date;
@@ -136,6 +137,27 @@ const DealShowContent = () => {
                 <span className="text-sm">
                   {formatDealCategories(dealCategories, record.categories)}
                 </span>
+              </div>
+            )}
+
+            {!!record.pillar && (
+              <div className="flex flex-col mr-10">
+                <span className="text-xs text-muted-foreground tracking-wide">
+                  {translate("resources.deals.fields.pillar")}
+                </span>
+                <span className="text-sm">
+                  {dealPillars.find((p) => p.value === record.pillar)?.label ??
+                    record.pillar}
+                </span>
+              </div>
+            )}
+
+            {record.confidential && (
+              <div className="flex flex-col mr-10">
+                <span className="text-xs text-muted-foreground tracking-wide">
+                  {translate("resources.deals.fields.confidential")}
+                </span>
+                <span className="text-sm">{translate("ra.boolean.true")}</span>
               </div>
             )}
 

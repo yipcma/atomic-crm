@@ -74,6 +74,10 @@ the branch is merged and deployed.
   fields are filled (HTTP 422).
 - Task owners were already users (`tasks.sales_id`), so no change was needed.
 
-Known gaps: there is no settings screen for stage gates yet (set them through
-`PUT /api/configuration/1`); pillars are free text; company and contact
-summaries still show deal counts that include confidential deals.
+Settings > Mission edits the pillar list and the stage gates. Deal cards show a
+lock for confidential deals and the pillar; the deal list has a pillar filter;
+a Kanban drag blocked by a stage gate shows the server message and the card
+snaps back. Company deal counts only include deals the viewer may see.
+
+Known gaps: import/export and contact merge do not yet carry `pillar` or
+`confidential`; deals without a configured pillar list still use free text.

@@ -1,4 +1,5 @@
 import { Draggable } from "@hello-pangea/dnd";
+import { Lock } from "lucide-react";
 import { useRedirect, RecordContextProvider } from "ra-core";
 import { ReferenceField } from "@/components/admin/reference-field";
 import { NumberField } from "@/components/admin/number-field";
@@ -30,7 +31,10 @@ export const DealCardContent = ({
   snapshot?: any;
   deal: Deal;
 }) => {
-  const { dealCategories, currency } = useConfigurationContext();
+  const { dealCategories, dealPillars, currency } = useConfigurationContext();
+  const pillarLabel =
+    dealPillars.find((pillar) => pillar.value === deal.pillar)?.label ??
+    deal.pillar;
   const redirect = useRedirect();
   const handleClick = () => {
     redirect(`/deals/${deal.id}/show`, undefined, undefined, undefined, {
@@ -87,6 +91,14 @@ export const DealCardContent = ({
               {deal.amount != null && deal.categories?.length ? ", " : ""}
               {formatDealCategories(dealCategories, deal.categories)}
             </p>
+            {(deal.confidential || pillarLabel) && (
+              <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                {deal.confidential && (
+                  <Lock className="size-3" aria-label="Confidential" />
+                )}
+                {pillarLabel}
+              </p>
+            )}
           </CardContent>
         </Card>
       </RecordContextProvider>
