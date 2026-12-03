@@ -1,6 +1,7 @@
 import { HTTPException } from "hono/http-exception";
 import { query } from "../db.js";
 import type { WriteContext } from "../rest/crud.js";
+import type { Viewer } from "../rest/visibility.js";
 
 const GATEABLE_FIELDS = [
   "description",
@@ -60,4 +61,36 @@ export function assertMayChangeConfidentiality(
   throw new HTTPException(403, {
     message: "Only an admin or the deal owner can change who sees a deal",
   });
+}
+
+// companies_summary counts every deal of a company, so a restricted viewer
+// would learn that a hidden deal exists. Recounts with only the deals this
+// viewer may see. Admins already see them all and keep the view's numbers.
+export async function scopeDealCounts<T>(
+  rows: T,
+  organizationId: number,
+  viewer: Viewer,
+): Promise<T> {
+  if (viewer.isAdmin) return rows;
+  const list = (Array.isArray(rows) ? rows : [rows]) as Record<
+    string,
+    unknown
+  >[];
+  const companyIds = list.map((row) => row.id).filter((id) => id != null);
+  if (companyIds.length === 0) return rows;
+
+  const { rows: counts } = await query<{ company_id: number; n: string }>(
+    `select company_id, count(*) as n from public.deals
+     where organization_id = $1 and company_id = any($2)
+       and public.deal_visible(pillar, confidential, sales_id, visible_to,
+                               $3::bigint, $4::boolean, $5::text[])
+     group by company_id`,
+    [organizationId, companyIds, viewer.saleId, viewer.isAdmin, viewer.pillars],
+  );
+  const byCompany = new Map(counts.map((c) => [c.company_id, Number(c.n)]));
+  const scoped = list.map((row) => ({
+    ...row,
+    nb_deals: byCompany.get(row.id as number) ?? 0,
+  }));
+  return (Array.isArray(rows) ? scoped : scoped[0]) as T;
 }

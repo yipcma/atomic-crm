@@ -206,3 +206,27 @@ describe("stage gates", () => {
     assert.equal(allowed.status, 200);
   });
 });
+
+describe("company deal counts", () => {
+  it("do not reveal deals the viewer cannot see", async () => {
+    const owner = A.admin;
+    const outsider = A.member;
+    const before = await json<{ nb_deals: number }>(
+      await app.request(`/api/companies/${A.company}`, auth(outsider.token)),
+    );
+    const adminBefore = await json<{ nb_deals: number }>(
+      await app.request(`/api/companies/${A.company}`, auth(A.admin.token)),
+    );
+    await newDeal(owner.token, { confidential: true });
+
+    const asOutsider = await json<{ nb_deals: number }>(
+      await app.request(`/api/companies/${A.company}`, auth(outsider.token)),
+    );
+    const asAdmin = await json<{ nb_deals: number }>(
+      await app.request(`/api/companies/${A.company}`, auth(A.admin.token)),
+    );
+
+    assert.equal(asOutsider.nb_deals, before.nb_deals);
+    assert.equal(asAdmin.nb_deals, adminBefore.nb_deals + 1);
+  });
+});

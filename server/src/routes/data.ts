@@ -14,6 +14,7 @@ import { requireAdmin } from "../auth/middleware.js";
 import {
   assertMayChangeConfidentiality,
   assertStageGate,
+  scopeDealCounts,
 } from "../services/deals.js";
 import { viewerOf } from "../rest/visibility.js";
 import { recordAudit } from "../services/audit.js";
@@ -225,7 +226,11 @@ dataRoutes.get("/:resource", async (c) => {
     "Content-Range",
     `${resource} ${result.start}-${rangeEnd}/${result.total}`,
   );
-  return c.json(await signReferences(result.rows, orgId));
+  const rows =
+    resource === "companies"
+      ? await scopeDealCounts(result.rows, orgId, viewerOf(c.get("sale")))
+      : result.rows;
+  return c.json(await signReferences(rows, orgId));
 });
 
 dataRoutes.get("/:resource/:id", async (c) => {
@@ -236,7 +241,11 @@ dataRoutes.get("/:resource/:id", async (c) => {
     orgId,
     viewerOf(c.get("sale")),
   );
-  return c.json(await signReferences(row, orgId));
+  const scoped =
+    c.req.param("resource") === "companies"
+      ? await scopeDealCounts(row, orgId, viewerOf(c.get("sale")))
+      : row;
+  return c.json(await signReferences(scoped, orgId));
 });
 
 dataRoutes.post("/:resource", async (c) => {
