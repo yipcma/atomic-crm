@@ -12,6 +12,7 @@ interface SaleRow {
   organization_id: number;
   email: string;
   org_disabled: boolean;
+  credential_version: number;
 }
 
 // Re-exported for the many call sites that already import it from here.
@@ -20,9 +21,10 @@ export { isSuperAdmin };
 async function loadSale(userId: string): Promise<SaleRow | undefined> {
   const { rows } = await query<SaleRow>(
     `select s.id, s.administrator, s.disabled, s.organization_id, s.email,
-            o.disabled as org_disabled
+            o.disabled as org_disabled, u.credential_version
      from public.sales s
      join public.organizations o on o.id = s.organization_id
+     join public.users u on u.id = s.user_id
      where s.user_id = $1`,
     [userId],
   );
@@ -38,9 +40,11 @@ export const requireAuth: MiddlewareHandler = async (c, next) => {
   }
 
   let userId: string;
+  let tokenVersion: number;
   try {
     const claims = await verifyAccessToken(token);
     userId = claims.sub;
+    tokenVersion = claims.cv ?? 0;
   } catch {
     throw new HTTPException(401, { message: "Invalid or expired token" });
   }
@@ -48,6 +52,10 @@ export const requireAuth: MiddlewareHandler = async (c, next) => {
   const row = await loadSale(userId);
   if (!row) {
     throw new HTTPException(401, { message: "Account not found" });
+  }
+  // A password change retires every token issued before it.
+  if (row.credential_version !== tokenVersion) {
+    throw new HTTPException(401, { message: "Invalid or expired token" });
   }
   if (row.disabled) {
     throw new HTTPException(403, { message: "Account disabled" });

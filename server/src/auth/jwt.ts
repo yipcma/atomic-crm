@@ -1,19 +1,23 @@
 import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 import { env } from "../env.js";
+import { query } from "../db.js";
 
 const secret = new TextEncoder().encode(env.jwtSecret);
 
 export interface AccessClaims extends JWTPayload {
+  cv?: number; // credential version the token was issued under
   sub: string; // user id
   type: "access";
 }
 
 export interface RefreshClaims extends JWTPayload {
+  cv?: number; // credential version the token was issued under
   sub: string;
   type: "refresh";
 }
 
 export interface InviteClaims extends JWTPayload {
+  cv?: number; // credential version the token was issued under
   sub: string; // user id
   type: "invite";
 }
@@ -28,8 +32,31 @@ export interface VerifyEmailClaims extends JWTPayload {
   type: "verify-email";
 }
 
-export function signAccessToken(userId: string): Promise<string> {
-  return new SignJWT({ type: "access" })
+// Bumped whenever a password changes (see /auth/set-password). Tokens carry the
+// value they were issued under, so a change retires them all, including a reset
+// link that has just been used.
+export async function currentCredentialVersion(
+  userId: string,
+): Promise<number> {
+  const { rows } = await query<{ credential_version: number }>(
+    "select credential_version from public.users where id = $1",
+    [userId],
+  );
+  return rows[0]?.credential_version ?? 0;
+}
+
+export async function isCredentialCurrent(
+  userId: string,
+  claims: { cv?: number },
+): Promise<boolean> {
+  return (claims.cv ?? 0) === (await currentCredentialVersion(userId));
+}
+
+export async function signAccessToken(userId: string): Promise<string> {
+  return new SignJWT({
+    type: "access",
+    cv: await currentCredentialVersion(userId),
+  })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(userId)
     .setIssuedAt()
@@ -37,8 +64,11 @@ export function signAccessToken(userId: string): Promise<string> {
     .sign(secret);
 }
 
-export function signRefreshToken(userId: string): Promise<string> {
-  return new SignJWT({ type: "refresh" })
+export async function signRefreshToken(userId: string): Promise<string> {
+  return new SignJWT({
+    type: "refresh",
+    cv: await currentCredentialVersion(userId),
+  })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(userId)
     .setIssuedAt()
@@ -64,10 +94,13 @@ export async function verifyRefreshToken(
   return payload as RefreshClaims;
 }
 
-// Single-use-ish link token an admin shares so a user can set their password
-// without email delivery. Longer-lived than an access token.
-export function signInviteToken(userId: string): Promise<string> {
-  return new SignJWT({ type: "invite" })
+// Link token for setting a password (invite or reset). Valid until the
+// password is set, which bumps the credential version and retires it.
+export async function signInviteToken(userId: string): Promise<string> {
+  return new SignJWT({
+    type: "invite",
+    cv: await currentCredentialVersion(userId),
+  })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(userId)
     .setIssuedAt()

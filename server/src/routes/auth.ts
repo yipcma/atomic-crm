@@ -7,6 +7,7 @@ import {
   signInviteToken,
   signRefreshToken,
   signVerifyEmailToken,
+  isCredentialCurrent,
   verifyInviteToken,
   verifyRefreshToken,
   verifySignupInviteToken,
@@ -128,14 +129,26 @@ authRoutes.post("/refresh", async (c) => {
     throw new HTTPException(400, { message: "Missing refresh token" });
   }
   let userId: string;
+  let claims: Awaited<ReturnType<typeof verifyRefreshToken>>;
   try {
-    userId = (await verifyRefreshToken(refresh_token)).sub;
+    claims = await verifyRefreshToken(refresh_token);
+    userId = claims.sub;
   } catch {
+    throw new HTTPException(401, { message: "Invalid refresh token" });
+  }
+  // A password change since this token was issued retires it.
+  if (!(await isCredentialCurrent(userId, claims))) {
     throw new HTTPException(401, { message: "Invalid refresh token" });
   }
   const sale = await saleForUser(userId);
   if (!sale || sale.disabled) {
     throw new HTTPException(401, { message: "Account unavailable" });
+  }
+  if (
+    !isSuperAdmin(sale.email) &&
+    (await isOrgDisabled(sale.organization_id))
+  ) {
+    throw new HTTPException(403, { message: "Organization disabled" });
   }
   return c.json({ access_token: await signAccessToken(userId) });
 });
@@ -307,19 +320,29 @@ authRoutes.post("/set-password", async (c) => {
   }
 
   let userId: string;
+  let claims: Awaited<ReturnType<typeof verifyInviteToken>>;
   try {
-    userId = (await verifyInviteToken(token)).sub;
+    claims = await verifyInviteToken(token);
+    userId = claims.sub;
   } catch {
     throw new HTTPException(401, { message: "Invalid or expired link" });
   }
 
+  // The link is single-use: setting the password bumps the credential version
+  // it was issued under. The version is checked inside the UPDATE itself so two
+  // concurrent uses of one link cannot both succeed.
   const encrypted = await hashPassword(password);
   const updated = await query(
-    "update public.users set encrypted_password = $1 where id = $2 returning id",
-    [encrypted, userId],
+    `update public.users
+     set encrypted_password = $1,
+         credential_version = credential_version + 1,
+         password_changed_at = now()
+     where id = $2 and credential_version = $3
+     returning id`,
+    [encrypted, userId, claims.cv ?? 0],
   );
   if (!updated.rowCount) {
-    throw new HTTPException(404, { message: "Account not found" });
+    throw new HTTPException(401, { message: "Invalid or expired link" });
   }
 
   const sale = await saleForUser(userId);
