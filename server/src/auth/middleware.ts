@@ -15,6 +15,7 @@ interface SaleRow {
   email: string;
   org_disabled: boolean;
   credential_version: number;
+  pillars: string[];
 }
 
 // Re-exported for the many call sites that already import it from here.
@@ -23,7 +24,7 @@ export { isSuperAdmin };
 async function loadSale(userId: string): Promise<SaleRow | undefined> {
   const { rows } = await query<SaleRow>(
     `select s.id, s.administrator, s.role, s.disabled, s.organization_id, s.email,
-            o.disabled as org_disabled, u.credential_version
+            o.disabled as org_disabled, u.credential_version, s.pillars
      from public.sales s
      join public.organizations o on o.id = s.organization_id
      join public.users u on u.id = s.user_id
@@ -75,6 +76,7 @@ export async function authenticate(c: Context): Promise<CurrentSale> {
     organization_id: row.organization_id,
     email: row.email,
     superAdmin,
+    pillars: row.pillars ?? [],
   };
   c.set("userId", userId);
   c.set("sale", sale);

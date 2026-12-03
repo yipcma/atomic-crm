@@ -11,6 +11,11 @@ import {
 } from "../rest/crud.js";
 import { query } from "../db.js";
 import { requireAdmin } from "../auth/middleware.js";
+import {
+  assertMayChangeConfidentiality,
+  assertStageGate,
+} from "../services/deals.js";
+import { viewerOf } from "../rest/visibility.js";
 import { recordAudit } from "../services/audit.js";
 import {
   assertReferencesOwned,
@@ -68,7 +73,11 @@ async function bumpContactLastSeen(
 
 function writeContext(c: any): WriteContext {
   const sale = c.get("sale");
-  return { saleId: sale.id, organizationId: sale.organization_id };
+  return {
+    saleId: sale.id,
+    organizationId: sale.organization_id,
+    viewer: viewerOf(sale),
+  };
 }
 
 const HOOKS: Record<string, ResourceHooks> = {
@@ -94,6 +103,19 @@ const HOOKS: Record<string, ResourceHooks> = {
       return data;
     },
   },
+  deals: {
+    beforeCreate: async (data, ctx) => {
+      await assertStageGate(data, ctx.organizationId);
+      return data;
+    },
+    beforeUpdate: async (_id, data, previous, ctx) => {
+      assertMayChangeConfidentiality(data, previous, ctx);
+      if (data.stage !== undefined && data.stage !== previous.stage) {
+        await assertStageGate({ ...previous, ...data }, ctx.organizationId);
+      }
+      return data;
+    },
+  },
   contact_notes: {
     afterCreate: async (row) => {
       await bumpContactLastSeen(row);
@@ -106,6 +128,21 @@ const HOOKS: Record<string, ResourceHooks> = {
     },
   },
   deal_notes: {
+    beforeCreate: async (data, ctx) => {
+      // A deal that is missing, foreign or hidden from the caller is rejected the
+      // same way, so a hidden deal cannot be told apart from an absent one.
+      try {
+        await getRecord(
+          "deals",
+          String(data.deal_id),
+          ctx.organizationId,
+          ctx.viewer,
+        );
+      } catch {
+        throw new HTTPException(400, { message: "Invalid deal_id reference" });
+      }
+      return data;
+    },
     afterUpdate: async (row, previous) => {
       await cleanupAttachments(previous, row);
     },
@@ -177,7 +214,12 @@ dataRoutes.get("/:resource", async (c) => {
   );
 
   const orgId = c.get("sale").organization_id;
-  const result = await listRecords(resource, { filter, sort, range }, orgId);
+  const result = await listRecords(
+    resource,
+    { filter, sort, range },
+    orgId,
+    viewerOf(c.get("sale")),
+  );
   const rangeEnd = Math.max(result.start, result.end);
   c.header(
     "Content-Range",
@@ -192,6 +234,7 @@ dataRoutes.get("/:resource/:id", async (c) => {
     c.req.param("resource"),
     c.req.param("id"),
     orgId,
+    viewerOf(c.get("sale")),
   );
   return c.json(await signReferences(row, orgId));
 });

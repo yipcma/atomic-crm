@@ -1,4 +1,5 @@
 import { Hono, type Context } from "hono";
+import { viewerOf } from "../rest/visibility.js";
 import { listAudit, recordAudit } from "../services/audit.js";
 import {
   assertReferencesOwned,
@@ -36,6 +37,14 @@ async function ownedAvatar(avatar: unknown, organizationId: number) {
   const canonical = canonicalizeReferences(avatar);
   await assertReferencesOwned(canonical, organizationId);
   return canonical;
+}
+
+function cleanPillars(value: unknown): string[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.some((v) => typeof v !== "string")) {
+    throw new HTTPException(400, { message: "pillars must be a list of text" });
+  }
+  return [...new Set(value.map((v: string) => v.trim()).filter(Boolean))];
 }
 
 async function audit(
@@ -104,6 +113,7 @@ protectedRoutes.post("/users", async (c) => {
     administrator?: boolean;
     role?: Role;
     disabled?: boolean;
+    pillars?: string[];
     avatar?: unknown;
     password?: string;
   }>();
@@ -116,6 +126,7 @@ protectedRoutes.post("/users", async (c) => {
     administrator: body.administrator ?? false,
     role: body.role,
     disabled: body.disabled ?? false,
+    pillars: cleanPillars(body.pillars),
     avatar: await ownedAvatar(body.avatar, c.get("sale").organization_id),
     password: body.password,
     organizationId: c.get("sale").organization_id,
@@ -156,6 +167,7 @@ protectedRoutes.patch("/users", async (c) => {
     administrator?: boolean;
     role?: Role;
     disabled?: boolean;
+    pillars?: string[];
     avatar?: unknown;
   }>();
   assertValidRole(body.role);
@@ -169,6 +181,7 @@ protectedRoutes.patch("/users", async (c) => {
       administrator: body.administrator,
       role: body.role,
       disabled: body.disabled,
+      pillars: cleanPillars(body.pillars),
       avatar: await ownedAvatar(body.avatar, c.get("sale").organization_id),
     },
     c.get("sale").organization_id,
@@ -234,6 +247,7 @@ protectedRoutes.get("/global_search", async (c) => {
     text,
     resources,
     max,
+    viewerOf(c.get("sale")),
   );
   return c.json(results);
 });

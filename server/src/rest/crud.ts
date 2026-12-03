@@ -3,10 +3,12 @@ import { query, withTransaction, type PoolClient } from "../db.js";
 import { getColumn, getColumns } from "../columns.js";
 import { buildOrderBy, buildWhere } from "./filter.js";
 import { getResource } from "./resources.js";
+import { visibilityClause, type Viewer } from "./visibility.js";
 
 export interface WriteContext {
   saleId: number;
   organizationId: number;
+  viewer: Viewer;
 }
 
 // Array columns holding foreign ids. Postgres has no per-element foreign key,
@@ -149,6 +151,7 @@ export async function listRecords(
   resource: string,
   { filter, sort, range }: ListQuery,
   organizationId: number,
+  viewer: Viewer,
 ): Promise<ListResult> {
   const { readSource } = resourceOrThrow(resource);
   const where = buildWhere(readSource, filter);
@@ -160,7 +163,9 @@ export async function listRecords(
   const params = [...where.params];
   params.push(organizationId);
   const cond = `${quoteIdent("organization_id")} = $${params.length}`;
-  const clause = where.clause ? `${where.clause} AND ${cond}` : `WHERE ${cond}`;
+  let clause = where.clause ? `${where.clause} AND ${cond}` : `WHERE ${cond}`;
+  const visible = visibilityClause(resource, viewer, params);
+  if (visible) clause += ` AND ${visible}`;
 
   const start = range?.[0] ?? 0;
   const end = range?.[1] ?? start + 24;
@@ -189,12 +194,16 @@ export async function getRecord(
   resource: string,
   id: string,
   organizationId: number,
+  viewer: Viewer,
 ): Promise<Record<string, unknown>> {
   const { readSource } = resourceOrThrow(resource);
   const params: unknown[] = [id, organizationId];
+  const visible = visibilityClause(resource, viewer, params);
+  // A record the viewer may not see is reported as missing, not forbidden.
   const sql =
     `select * from ${quoteIdent(readSource)}` +
-    ` where id = $1 and ${quoteIdent("organization_id")} = $2`;
+    ` where id = $1 and ${quoteIdent("organization_id")} = $2` +
+    (visible ? ` and ${visible}` : "");
   const { rows } = await query(sql, params);
   if (!rows[0]) {
     throw new HTTPException(404, { message: "Record not found" });
@@ -271,7 +280,12 @@ export async function updateRecord(
 ): Promise<Record<string, unknown>> {
   const { table, readSource } = resourceOrThrow(resource);
 
-  const previous = await getRecord(resource, id, ctx.organizationId);
+  const previous = await getRecord(
+    resource,
+    id,
+    ctx.organizationId,
+    ctx.viewer,
+  );
   let data = { ...input };
   if (hooks.beforeUpdate) {
     data = await hooks.beforeUpdate(id, data, previous, ctx);
@@ -320,7 +334,12 @@ export async function deleteRecord(
   hooks: ResourceHooks = {},
 ): Promise<Record<string, unknown>> {
   const { table } = resourceOrThrow(resource);
-  const previous = await getRecord(resource, id, ctx.organizationId);
+  const previous = await getRecord(
+    resource,
+    id,
+    ctx.organizationId,
+    ctx.viewer,
+  );
   if (hooks.beforeDelete) await hooks.beforeDelete(previous, ctx);
   const params: unknown[] = [id, ctx.organizationId];
   const sql =

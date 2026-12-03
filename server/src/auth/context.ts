@@ -9,6 +9,7 @@ export interface CurrentSale {
   organization_id: number;
   email: string;
   superAdmin: boolean;
+  pillars: string[];
 }
 
 declare module "hono" {

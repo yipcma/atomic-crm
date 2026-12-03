@@ -46,6 +46,7 @@ export interface CreateSalesInput {
   role?: Role;
   organizationId: number;
   disabled?: boolean;
+  pillars?: string[];
   avatar?: unknown;
   password?: string;
   emailVerified?: boolean;
@@ -72,8 +73,8 @@ export async function createSalesUser(
     const userId = user.rows[0].id;
     const created = await client.query<SaleRow>(
       `insert into public.sales
-        (first_name, last_name, email, user_id, administrator, role, disabled, avatar, organization_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        (first_name, last_name, email, user_id, administrator, role, disabled, avatar, organization_id, pillars)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        returning *`,
       [
         input.first_name,
@@ -85,6 +86,7 @@ export async function createSalesUser(
         input.disabled ?? false,
         input.avatar ?? null,
         input.organizationId,
+        input.pillars ?? [],
       ],
     );
     return created.rows[0];
@@ -103,6 +105,7 @@ export interface UpdateSalesInput {
   administrator?: boolean;
   role?: Role;
   disabled?: boolean;
+  pillars?: string[];
   avatar?: unknown;
 }
 
@@ -113,6 +116,7 @@ const UPDATABLE_SALE_FIELDS = [
   "administrator",
   "role",
   "disabled",
+  "pillars",
   "avatar",
 ] as const;
 

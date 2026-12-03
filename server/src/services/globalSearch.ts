@@ -1,3 +1,4 @@
+import type { Viewer } from "../rest/visibility.js";
 import { query } from "../db.js";
 
 export const SEARCH_RESOURCES = [
@@ -69,7 +70,8 @@ const BRANCHES: Record<SearchResourceName, string> = {
       concat_ws(' · ', variadic coalesce(d.categories, '{}'::text[]) || d.description),
       d.name
     from public.deals d
-    where d.organization_id = $1 and d.archived_at is null`,
+    where d.organization_id = $1 and d.archived_at is null
+      and public.deal_visible(d.pillar, d.confidential, d.sales_id, d.visible_to, :viewer_id::bigint, :viewer_admin::boolean, :viewer_pillars::text[])`,
   tasks: `
     select 'tasks', t.id, left(t.text, 200),
       (select concat_ws(' ', tc.first_name, tc.last_name) from public.contacts tc
@@ -98,7 +100,8 @@ const BRANCHES: Record<SearchResourceName, string> = {
     from public.deal_notes dn
     join public.deals nd
       on nd.id = dn.deal_id and nd.organization_id = dn.organization_id
-    where dn.organization_id = $1 and nd.archived_at is null`,
+    where dn.organization_id = $1 and nd.archived_at is null
+      and public.deal_visible(nd.pillar, nd.confidential, nd.sales_id, nd.visible_to, :viewer_id::bigint, :viewer_admin::boolean, :viewer_pillars::text[])`,
 };
 
 // Terms are letters and digits only (see getSearchTerms), so they are safe to
@@ -106,10 +109,20 @@ const BRANCHES: Record<SearchResourceName, string> = {
 // the start of a word, so "ac" finds "Acme" but not "Placebo".
 const termParams = (terms: string[]) => terms.map((term) => `\\m${term}`);
 
+// Branch SQL refers to the viewer through named placeholders; the viewer's three
+// values sit at consecutive parameter positions starting at `first`.
+function bindViewer(sql: string, first: number): string {
+  return sql
+    .replaceAll(":viewer_id", `$${first}`)
+    .replaceAll(":viewer_admin", `$${first + 1}`)
+    .replaceAll(":viewer_pillars", `$${first + 2}`);
+}
+
 function buildBranchQuery(
   resource: SearchResourceName,
   terms: string[],
   limitParam: number,
+  viewerParam: number,
 ): string {
   const all = (column: string) =>
     terms.map((_, i) => `${column} ~* $${i + 2}`).join(" and ");
@@ -117,7 +130,7 @@ function buildBranchQuery(
     select resource, record_id, title, subtitle, contact_id, deal_id, date, content
     from (
       select s.*, coalesce(${all("s.name")}, false) as is_name_match
-      from (${BRANCHES[resource]}) as s(resource, record_id, title, subtitle,
+      from (${bindViewer(BRANCHES[resource], viewerParam)}) as s(resource, record_id, title, subtitle,
         contact_id, deal_id, date, content, name)
       where ${all("concat_ws(' ', s.name, s.content)")}
       order by is_name_match desc, s.date desc nulls last
@@ -135,19 +148,29 @@ export async function globalSearch(
   text: string,
   resources: readonly SearchResourceName[],
   maxResults: number,
+  viewer: Viewer,
 ): Promise<SearchResult[]> {
   const terms = getSearchTerms(text);
   if (terms.length === 0 || resources.length === 0) return [];
 
   const limit = Math.min(Math.max(1, Math.trunc(maxResults)), MAX_RESULTS_CAP);
-  const params = [organizationId, ...termParams(terms), limit];
+  const params: unknown[] = [organizationId, ...termParams(terms), limit];
   const limitParam = params.length;
+  const viewerParam = params.length + 1;
+  params.push(viewer.saleId, viewer.isAdmin, viewer.pillars);
 
   const perResource = await Promise.all(
     [...new Set(resources)].map(async (resource) => {
       const { rows } = await query<
         SearchResult & { date: string | Date | null }
-      >(buildBranchQuery(resource, terms, limitParam), params);
+      >(
+        buildBranchQuery(resource, terms, limitParam, viewerParam),
+        // Postgres rejects parameters a statement does not use, and the viewer's
+        // sit last, so branches without a visibility rule just drop them.
+        BRANCHES[resource].includes(":viewer_id")
+          ? params
+          : params.slice(0, viewerParam - 1),
+      );
       return rows.map((row) => ({
         ...row,
         date: row.date == null ? null : new Date(row.date).toISOString(),
