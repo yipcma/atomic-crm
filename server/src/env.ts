@@ -31,6 +31,11 @@ export const env = {
   // The open "create an organization" route. Turn it off once the intended
   // organizations exist, so a stranger cannot mint tenants on this deployment.
   allowSelfSignup: process.env.ALLOW_SELF_SIGNUP !== "false",
+  // How long a signed attachment link stays valid. Pages that stay open longer
+  // than this show broken images until they refetch.
+  attachmentUrlTtlSeconds: Number(
+    process.env.ATTACHMENT_URL_TTL_SECONDS ?? 12 * 60 * 60,
+  ),
   // Auth rate limits. Defaults are the production values; they are configurable
   // because an e2e run drives every signup and login from a single address and
   // would otherwise throttle itself. Raise them for test stacks rather than

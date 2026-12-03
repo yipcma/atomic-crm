@@ -11,7 +11,12 @@ import {
 } from "../rest/crud.js";
 import { query } from "../db.js";
 import { requireAdmin } from "../auth/middleware.js";
-import { deleteFiles } from "../storage.js";
+import {
+  assertReferencesOwned,
+  canonicalizeReferences,
+  deleteOwnedFiles,
+  signReferences,
+} from "../services/attachments.js";
 import {
   enrichCompanyLogo,
   enrichContactAvatar,
@@ -43,7 +48,10 @@ async function cleanupAttachments(
   const previousPaths = attachmentPaths(previous.attachments);
   const nextPaths = new Set(attachmentPaths(next?.attachments));
   const removed = previousPaths.filter((path) => !nextPaths.has(path));
-  await deleteFiles(removed);
+  const organizationId = previous.organization_id;
+  if (typeof organizationId === "number") {
+    await deleteOwnedFiles(removed, organizationId);
+  }
 }
 
 async function bumpContactLastSeen(
@@ -129,7 +137,10 @@ dataRoutes.get("/configuration/:id", async (c) => {
     "select config from public.organizations where id = $1",
     [orgId],
   );
-  return c.json({ id: 1, config: rows[0]?.config ?? {} });
+  return c.json({
+    id: 1,
+    config: await signReferences(rows[0]?.config ?? {}, orgId),
+  });
 });
 
 dataRoutes.put("/configuration/:id", async (c) => {
@@ -137,11 +148,16 @@ dataRoutes.put("/configuration/:id", async (c) => {
   requireAdmin(c);
   const orgId = c.get("sale").organization_id;
   const body = await c.req.json<{ config?: unknown }>();
+  const config = canonicalizeReferences(body.config ?? {});
+  await assertReferencesOwned(config, orgId);
   const { rows } = await query<{ config: unknown }>(
     "update public.organizations set config = $1 where id = $2 returning config",
-    [body.config ?? {}, orgId],
+    [config, orgId],
   );
-  return c.json({ id: 1, config: rows[0]?.config ?? {} });
+  return c.json({
+    id: 1,
+    config: await signReferences(rows[0]?.config ?? {}, orgId),
+  });
 });
 
 dataRoutes.get("/:resource", async (c) => {
@@ -159,26 +175,24 @@ dataRoutes.get("/:resource", async (c) => {
     undefined,
   );
 
-  const result = await listRecords(
-    resource,
-    { filter, sort, range },
-    c.get("sale").organization_id,
-  );
+  const orgId = c.get("sale").organization_id;
+  const result = await listRecords(resource, { filter, sort, range }, orgId);
   const rangeEnd = Math.max(result.start, result.end);
   c.header(
     "Content-Range",
     `${resource} ${result.start}-${rangeEnd}/${result.total}`,
   );
-  return c.json(result.rows);
+  return c.json(await signReferences(result.rows, orgId));
 });
 
 dataRoutes.get("/:resource/:id", async (c) => {
+  const orgId = c.get("sale").organization_id;
   const row = await getRecord(
     c.req.param("resource"),
     c.req.param("id"),
-    c.get("sale").organization_id,
+    orgId,
   );
-  return c.json(row);
+  return c.json(await signReferences(row, orgId));
 });
 
 dataRoutes.post("/:resource", async (c) => {
@@ -188,16 +202,18 @@ dataRoutes.post("/:resource", async (c) => {
     throw new HTTPException(405, { message: "Create not allowed" });
   }
   const ctx: WriteContext = writeContext(c);
-  const body = await c.req.json();
+  const body = canonicalizeReferences(await c.req.json());
+  await assertReferencesOwned(body, ctx.organizationId);
   const row = await createRecord(resource, body, ctx, HOOKS[resource]);
-  return c.json(row, 201);
+  return c.json(await signReferences(row, ctx.organizationId), 201);
 });
 
 dataRoutes.put("/:resource/:id", async (c) => {
   const resource = c.req.param("resource");
   assertWritable(resource);
   const ctx: WriteContext = writeContext(c);
-  const body = await c.req.json();
+  const body = canonicalizeReferences(await c.req.json());
+  await assertReferencesOwned(body, ctx.organizationId);
   const row = await updateRecord(
     resource,
     c.req.param("id"),
@@ -205,7 +221,7 @@ dataRoutes.put("/:resource/:id", async (c) => {
     ctx,
     HOOKS[resource],
   );
-  return c.json(row);
+  return c.json(await signReferences(row, ctx.organizationId));
 });
 
 dataRoutes.delete("/:resource/:id", async (c) => {

@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { signStoredReference } from "../services/attachments.js";
 import { HTTPException } from "hono/http-exception";
 import { query } from "../db.js";
 import { hashPassword, needsRehash, verifyPassword } from "../auth/password.js";
@@ -35,7 +36,7 @@ interface UserRow {
 function toIdentity(sale: SaleRow, superAdmin: boolean) {
   const avatar =
     sale.avatar && typeof sale.avatar === "object"
-      ? (sale.avatar as { src?: string }).src
+      ? signStoredReference((sale.avatar as { src?: string }).src)
       : undefined;
   return {
     id: sale.id,

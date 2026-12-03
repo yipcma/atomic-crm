@@ -34,7 +34,7 @@ async function loadSale(userId: string): Promise<SaleRow | undefined> {
 }
 
 // Authenticates the request from the Bearer token and loads the current sale.
-export const requireAuth: MiddlewareHandler = async (c, next) => {
+export async function authenticate(c: Context): Promise<CurrentSale> {
   const header = c.req.header("Authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (!token) {
@@ -78,6 +78,11 @@ export const requireAuth: MiddlewareHandler = async (c, next) => {
   };
   c.set("userId", userId);
   c.set("sale", sale);
+  return sale;
+}
+
+export const requireAuth: MiddlewareHandler = async (c, next) => {
+  await authenticate(c);
   await next();
 };
 

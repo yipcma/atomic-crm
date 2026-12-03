@@ -1,7 +1,13 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
-import { requireAuth } from "../auth/middleware.js";
+import { authenticate, requireAuth } from "../auth/middleware.js";
 import { enforceRole } from "../auth/permissions.js";
+import {
+  attachmentOrganization,
+  hasValidSignature,
+  registerAttachment,
+  signedUrl,
+} from "../services/attachments.js";
 import { contentTypeFor, readStoredFile, saveFile } from "../storage.js";
 
 export const storageRoutes = new Hono();
@@ -49,15 +55,33 @@ storageRoutes.post("/upload", requireAuth, enforceRole, async (c) => {
   }
   const buffer = Buffer.from(await file.arrayBuffer());
   const stored = await saveFile(buffer, ext);
-  return c.json(stored, 201);
+  const sale = c.get("sale");
+  await registerAttachment(stored.path, sale.organization_id, sale.id);
+  return c.json({ ...stored, src: signedUrl(stored.path) }, 201);
 });
 
-// Public read access: attachment URLs are embedded in <img>/<a> tags and the
-// file names are unguessable UUIDs. The headers below are what keep an
-// attachment from becoming an XSS vector against the SPA it shares an origin
-// with: `sandbox` denies scripting even for a document rendered inline.
+// Reads need either a valid signed link (what <img>/<a> tags carry, since they
+// cannot send an Authorization header) or a session of the owning organization.
+// The headers below keep an attachment from becoming an XSS vector against the
+// SPA it shares an origin with: `sandbox` denies scripting even for a document
+// rendered inline.
 storageRoutes.get("/attachments/:name", async (c) => {
   const name = c.req.param("name");
+  const owner = await attachmentOrganization(name);
+  if (owner === null) {
+    throw new HTTPException(404, { message: "File not found" });
+  }
+  const signed = hasValidSignature(
+    name,
+    c.req.query("exp"),
+    c.req.query("sig"),
+  );
+  if (!signed) {
+    const sale = await authenticate(c);
+    if (sale.organization_id !== owner && !sale.superAdmin) {
+      throw new HTTPException(404, { message: "File not found" });
+    }
+  }
   const buffer = await readStoredFile(name);
   if (!buffer) {
     throw new HTTPException(404, { message: "File not found" });
@@ -71,7 +95,7 @@ storageRoutes.get("/attachments/:name", async (c) => {
       "Content-Security-Policy":
         "default-src 'none'; sandbox; frame-ancestors 'none'",
       "Content-Disposition": inline ? "inline" : "attachment",
-      "Cache-Control": "public, max-age=31536000, immutable",
+      "Cache-Control": "private, max-age=3600",
     },
   });
 });

@@ -1,4 +1,9 @@
 import { Hono } from "hono";
+import {
+  assertReferencesOwned,
+  canonicalizeReferences,
+  signStoredReference,
+} from "../services/attachments.js";
 import { HTTPException } from "hono/http-exception";
 import { query } from "../db.js";
 import { requireAdmin } from "../auth/middleware.js";
@@ -26,10 +31,16 @@ function assertValidRole(role: unknown): void {
   }
 }
 
+async function ownedAvatar(avatar: unknown, organizationId: number) {
+  const canonical = canonicalizeReferences(avatar);
+  await assertReferencesOwned(canonical, organizationId);
+  return canonical;
+}
+
 function identityFrom(sale: SaleRow, superAdmin: boolean) {
   const avatar =
     sale.avatar && typeof sale.avatar === "object"
-      ? (sale.avatar as { src?: string }).src
+      ? signStoredReference((sale.avatar as { src?: string }).src)
       : undefined;
   return {
     id: sale.id,
@@ -78,7 +89,7 @@ protectedRoutes.post("/users", async (c) => {
     administrator: body.administrator ?? false,
     role: body.role,
     disabled: body.disabled ?? false,
-    avatar: body.avatar,
+    avatar: await ownedAvatar(body.avatar, c.get("sale").organization_id),
     password: body.password,
     organizationId: c.get("sale").organization_id,
   });
@@ -129,7 +140,7 @@ protectedRoutes.patch("/users", async (c) => {
       administrator: body.administrator,
       role: body.role,
       disabled: body.disabled,
-      avatar: body.avatar,
+      avatar: await ownedAvatar(body.avatar, c.get("sale").organization_id),
     },
     c.get("sale").organization_id,
   );
