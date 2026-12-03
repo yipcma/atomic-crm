@@ -79,8 +79,12 @@ lock for confidential deals and the pillar; the deal list has a pillar filter;
 a Kanban drag blocked by a stage gate shows the server message and the card
 snaps back. Company deal counts only include deals the viewer may see.
 
-Known gaps: import/export and contact merge do not yet carry `pillar` or
-`confidential`; deals without a configured pillar list still use free text.
+Deal import reads optional `pillar` and `confidential` columns (a configured
+pillar list matches by value or label and drops unknown ones; `confidential`
+accepts true/yes/1). Export already includes both fields. Contact merge does
+not touch deals, so nothing changed there.
+
+Known gap: deals without a configured pillar list still use free text.
 
 ## Mission dashboard (Phase 3)
 

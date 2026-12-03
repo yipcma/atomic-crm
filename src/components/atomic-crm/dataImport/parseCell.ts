@@ -79,3 +79,9 @@ export const toConfiguredValues = (
   (toText(cell)?.split(/[,;]/) ?? [])
     .map((entry) => toConfiguredValue(entry, options))
     .filter((value): value is string => value !== undefined);
+
+const TRUE_WORDS = ["true", "yes", "y", "1"];
+
+/** Cell read as a yes/no flag ("true", "yes", "1"…). Anything else, or empty, is false. */
+export const toBoolean = (cell: ImportCell): boolean =>
+  TRUE_WORDS.includes(toText(cell)?.toLowerCase() ?? "");

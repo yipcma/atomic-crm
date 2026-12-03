@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   toConfiguredValue,
   toConfiguredValues,
+  toBoolean,
   toInteger,
   toIsoDate,
   toNumber,
@@ -111,5 +112,20 @@ describe("toConfiguredValues", () => {
       "opportunity",
     ]);
     expect(toConfiguredValues(null, stages)).toEqual([]);
+  });
+});
+
+describe("toBoolean", () => {
+  it("reads yes-like words in any case as true", () => {
+    expect(toBoolean("TRUE")).toBe(true);
+    expect(toBoolean(" yes ")).toBe(true);
+    expect(toBoolean(1)).toBe(true);
+  });
+
+  it("treats empty and other values as false", () => {
+    expect(toBoolean(null)).toBe(false);
+    expect(toBoolean("")).toBe(false);
+    expect(toBoolean("no")).toBe(false);
+    expect(toBoolean("maybe")).toBe(false);
   });
 });

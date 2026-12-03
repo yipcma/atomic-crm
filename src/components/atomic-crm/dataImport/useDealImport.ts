@@ -5,6 +5,7 @@ import { useConfigurationContext } from "../root/ConfigurationContext";
 import { useCompanyResolver } from "./useCompanyResolver";
 import { createEachRow } from "./createEachRow";
 import {
+  toBoolean,
   toConfiguredValue,
   toConfiguredValues,
   toInteger,
@@ -38,7 +39,7 @@ type DealRow = {
  * holds a company name: matching companies are reused, unknown ones are created.
  */
 export function useDealImport(): ProcessImportBatch {
-  const { dealCategories, dealStages } = useConfigurationContext();
+  const { dealCategories, dealPillars, dealStages } = useConfigurationContext();
   const { identity } = useGetIdentity();
   const dataProvider = useDataProvider();
   const getCompanies = useCompanyResolver();
@@ -75,6 +76,12 @@ export function useDealImport(): ProcessImportBatch {
               contact_ids: [],
               categories: toConfiguredValues(row.categories, dealCategories),
               stage,
+              // With a configured pillar list an unknown pillar is dropped,
+              // like an unknown stage; without one the text is kept as is.
+              pillar: dealPillars.length
+                ? toConfiguredValue(row.pillar, dealPillars)
+                : toText(row.pillar),
+              confidential: toBoolean(row.confidential),
               description: toText(row.description),
               // amount lands in a bigint column, which rejects "4500.50"
               amount: toInteger(row.amount),
@@ -88,7 +95,14 @@ export function useDealImport(): ProcessImportBatch {
         ),
       );
     },
-    [dataProvider, dealCategories, dealStages, getCompanies, identity?.id],
+    [
+      dataProvider,
+      dealCategories,
+      dealPillars,
+      dealStages,
+      getCompanies,
+      identity?.id,
+    ],
   );
 }
 
