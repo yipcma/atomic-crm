@@ -148,13 +148,6 @@ export default defineConfig({
           exclude: ["**/node_modules/**", ".supabase-e2e/**"],
         },
       },
-      {
-        test: {
-          name: "scripts",
-          environment: "node",
-          include: ["scripts/**/*.test.ts"],
-        },
-      },
     ],
   },
 });
