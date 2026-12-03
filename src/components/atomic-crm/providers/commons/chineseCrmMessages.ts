@@ -212,6 +212,8 @@ export const chineseCrmMessages = {
         categories: "商机类型",
         amount: "预算金额",
         expected_closing_date: "预计成交日期",
+        pillar: "支柱",
+        confidential: "保密",
         stage: "所处阶段",
       },
       filters: {
@@ -310,6 +312,7 @@ export const chineseCrmMessages = {
         email: "邮箱",
         administrator: "管理员",
         role: "角色",
+        pillars: "支柱范围（逗号分隔）",
         disabled: "已停用",
         secondary_email: "备用邮箱",
         secondary_emails: "备用邮箱",

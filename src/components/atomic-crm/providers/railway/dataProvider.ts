@@ -332,6 +332,7 @@ const getDataProviderWithCustomMethods = () => ({
       role,
       avatar,
       disabled,
+      pillars,
     } = data;
     const { json } = await apiJson<{ data: Sale }>(
       "/api/users",
@@ -343,6 +344,7 @@ const getDataProviderWithCustomMethods = () => ({
         administrator,
         role,
         disabled,
+        pillars,
         avatar,
       }),
     );

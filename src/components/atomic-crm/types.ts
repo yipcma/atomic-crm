@@ -27,6 +27,7 @@ export type SalesFormData = {
   administrator: boolean;
   role?: SalesRole;
   disabled: boolean;
+  pillars?: string[];
 };
 
 export type SalesRole = "admin" | "contributor" | "viewer";
@@ -38,6 +39,7 @@ export type Sale = {
   role?: SalesRole;
   avatar?: RAFile;
   disabled?: boolean;
+  pillars?: string[];
   user_id: string;
 
   /**
@@ -132,6 +134,8 @@ export type Deal = {
   updated_at: string;
   archived_at?: string;
   expected_closing_date: string | null;
+  pillar?: string | null;
+  confidential?: boolean;
   sales_id: Identifier;
   index: number;
 } & Pick<RaRecord, "id">;

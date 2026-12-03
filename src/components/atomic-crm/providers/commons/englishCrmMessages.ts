@@ -194,6 +194,8 @@ export const englishCrmMessages = {
         categories: "Categories",
         amount: "Budget",
         expected_closing_date: "Expected closing date",
+        pillar: "Pillar",
+        confidential: "Confidential",
         stage: "Stage",
       },
       action: {
@@ -294,6 +296,7 @@ export const englishCrmMessages = {
         secondary_emails: "Secondary emails",
         administrator: "Admin",
         role: "Role",
+        pillars: "Pillar scope (comma separated)",
         disabled: "Disabled",
       },
       roles: {

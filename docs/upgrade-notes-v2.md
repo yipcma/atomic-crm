@@ -22,6 +22,7 @@ the branch is merged and deployed.
 | 0010_roles | `sales.role` (admin, contributor, viewer), synced with `administrator` |
 | 0011_attachments | Ownership table for stored files, backfilled from existing records |
 | 0012_audit_log | Append-only change history |
+| 0013_mission_model | `deals.pillar`, `deals.confidential`, `deals.visible_to`, `sales.pillars`, SQL function `deal_visible` |
 
 ## New and changed environment variables
 
@@ -56,3 +57,23 @@ the branch is merged and deployed.
 
 - The browser (Playwright/vitest browser project) tests could not run in the
   sandbox because Chromium cannot be downloaded. Run CI before merging.
+
+## Mission model (branch feat/mission-model)
+
+- A deal has a `pillar`, a `confidential` flag and a `visible_to` list of users.
+- Visibility rule (`public.deal_visible`): admins, the owner and listed users
+  always see a deal; everyone else sees it only if it is not confidential and
+  inside their pillar scope. A user with no pillars set has no restriction.
+- The rule applies to deals, deal notes, the activity feed and global search.
+  A hidden deal answers 404, and a note on one is refused with 400, so hidden
+  and absent look the same.
+- Only an admin or the deal owner can change `confidential` or `visible_to`;
+  only admins can set a user's pillars.
+- Stage gates: set `stageGates` in the organization configuration, for example
+  `{"won": ["amount", "pillar"]}`. A deal cannot enter that stage until those
+  fields are filled (HTTP 422).
+- Task owners were already users (`tasks.sales_id`), so no change was needed.
+
+Known gaps: there is no settings screen for stage gates yet (set them through
+`PUT /api/configuration/1`); pillars are free text; company and contact
+summaries still show deal counts that include confidential deals.

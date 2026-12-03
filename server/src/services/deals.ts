@@ -9,7 +9,7 @@ const GATEABLE_FIELDS = [
   "expected_closing_date",
   "company_id",
   "contact_ids",
-  "category",
+  "categories",
 ] as const;
 
 function isFilled(value: unknown): boolean {

@@ -30,6 +30,17 @@ export function SalesInputs() {
         disabled={record?.id === identity?.id}
         helperText={false}
       />
+      <TextInput
+        source="pillars"
+        format={(value?: string[]) => (value ?? []).join(", ")}
+        parse={(value: string) =>
+          value
+            .split(",")
+            .map((part) => part.trim())
+            .filter(Boolean)
+        }
+        helperText={false}
+      />
       <BooleanInput
         source="disabled"
         readOnly={record?.id === identity?.id}

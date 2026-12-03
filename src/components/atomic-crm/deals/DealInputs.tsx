@@ -4,6 +4,7 @@ import { ReferenceArrayInput } from "@/components/admin/reference-array-input";
 import { ReferenceInput } from "@/components/admin/reference-input";
 import { TextInput } from "@/components/admin/text-input";
 import { NumberInput } from "@/components/admin/number-input";
+import { BooleanInput } from "@/components/admin/boolean-input";
 import { DateInput } from "@/components/admin/date-input";
 import { SelectInput } from "@/components/admin/select-input";
 import { Separator } from "@/components/ui/separator";
@@ -87,6 +88,8 @@ const DealMiscInputs = () => {
         source="expected_closing_date"
         helperText={false}
       />
+      <TextInput source="pillar" helperText={false} />
+      <BooleanInput source="confidential" helperText={false} />
       <SelectInput
         source="stage"
         choices={dealStages}

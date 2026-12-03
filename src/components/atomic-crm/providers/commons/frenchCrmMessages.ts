@@ -198,6 +198,8 @@ export const frenchCrmMessages = {
         categories: "Catégories",
         amount: "Budget",
         expected_closing_date: "Date de clôture prévue",
+        pillar: "Pilier",
+        confidential: "Confidentiel",
         stage: "Étape",
       },
       action: {
@@ -298,6 +300,7 @@ export const frenchCrmMessages = {
         secondary_emails: "E-mails secondaires",
         administrator: "Admin",
         role: "Rôle",
+        pillars: "Piliers (séparés par des virgules)",
         disabled: "Désactivé",
       },
       roles: {
