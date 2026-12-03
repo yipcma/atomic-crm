@@ -18,10 +18,13 @@ test("user onboarding", async ({ page, isMobile, menu, dismissToast }) => {
   await expect(page.getByText("Install Leaf CRM")).toBeVisible();
   await expect(page.getByText("Add your first contact")).toBeVisible();
   await expect(page.getByText("Add your first note")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Import data" })).toBeVisible();
 
-  await page.getByText("New Contact").click();
+  await page
+    .getByRole(isMobile ? "button" : "link", { name: "Add contact" })
+    .click();
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("She/Her").click();
+  await page.getByRole("radio", { name: "She/Her" }).click();
   await page.getByLabel("First name").fill("Jane");
   await page.getByLabel("Last name").fill("Smith");
   await page.getByLabel("Title").fill("CEO");
@@ -54,13 +57,16 @@ test("user onboarding", async ({ page, isMobile, menu, dismissToast }) => {
     .getByLabel("Background info (bio, how you met, etc)")
     .fill("Met at a conference.");
 
-  await page.getByLabel("Has newsletter").check();
+  await page.getByRole("switch", { name: "Has newsletter" }).check();
 
   await expect(page.getByLabel("Account manager *")).toHaveText("John Doe");
 
   await page.getByRole("button", { name: "Save" }).click();
 
-  await dismissToast("Element created");
+  // Mobile shows no success snackbar
+  if (!isMobile) {
+    await dismissToast("Element created");
+  }
 
   await expect(page.locator(isMobile ? "h2" : "h5")).toHaveText("Jane Smith");
   await expect(page.getByText("CEO at Smith Corp")).toBeVisible();
@@ -70,7 +76,9 @@ test("user onboarding", async ({ page, isMobile, menu, dismissToast }) => {
 
   await expect(page.getByText("2/3 done")).toBeVisible();
 
-  await page.getByRole("button", { name: "Add note" }).click();
+  await page
+    .getByRole(isMobile ? "button" : "link", { name: "Add note" })
+    .click();
 
   await page.waitForLoadState("networkidle");
 
@@ -79,7 +87,10 @@ test("user onboarding", async ({ page, isMobile, menu, dismissToast }) => {
     .getByRole("button", { name: isMobile ? "Save" : "Add this note" })
     .click();
 
-  await dismissToast("Note added");
+  // Mobile shows no success snackbar
+  if (!isMobile) {
+    await dismissToast("Note added");
+  }
 
   await expect(
     page.getByText(isMobile ? "Me" : "You added a note", { exact: false }),

@@ -19,6 +19,8 @@ type MentionItem =
 // the database even though the Task type claims otherwise, so a mentioned task
 // with no due date must not be treated as an epoch-zero date -- nor passed to
 // formatDistance, which throws RangeError on an invalid value.
+// Exported for its unit test; the file is not hot-reloaded for this alone.
+// eslint-disable-next-line react-refresh/only-export-components
 export function byRecency(a: MentionItem, b: MentionItem): number {
   if (!a._date && !b._date) return 0;
   if (!a._date) return 1;

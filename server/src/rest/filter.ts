@@ -14,6 +14,7 @@ const OPERATORS = new Set([
   "in",
   "is",
   "cs",
+  "ov",
 ]);
 
 interface Builder {
@@ -104,6 +105,10 @@ function buildCondition(
       return `${col} IS NULL`;
     case "cs":
       return `${col} @> ${placeholder(builder, parseArrayLiteral(value))}`;
+    case "ov":
+      // Overlap, for text[] columns such as deals.categories. Values stay
+      // strings so a numeric-looking category is not cast to a number.
+      return `${col} && ${placeholder(builder, parseArrayLiteral(value).map(String))}::text[]`;
     case "eq":
     default:
       if (value === null) return `${col} IS NULL`;

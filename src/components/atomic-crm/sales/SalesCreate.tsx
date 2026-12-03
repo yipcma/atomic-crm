@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { useDataProvider, useNotify, useRedirect, useTranslate } from "ra-core";
+import {
+  useDataProvider,
+  useNotify,
+  useRedirect,
+  useTranslate,
+} from "ra-core";
 import type { SubmitHandler } from "react-hook-form";
 import { SimpleForm } from "@/components/admin/simple-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { CrmDataProvider } from "../providers/types";
 import type { SalesFormData } from "../types";
 import { ShareLinkDialog } from "../misc/ShareLinkDialog";
+import { getSalesErrorNotification } from "./salesErrorNotification";
 import { SalesInputs } from "./SalesInputs";
 
 export function SalesCreate() {
@@ -35,15 +41,14 @@ export function SalesCreate() {
       }
     },
     onError: (error) => {
-      notify(
+      const { message, args } = getSalesErrorNotification(
+        error,
         error.message ||
           translate("resources.sales.create.error", {
             _: "An error occurred while creating the user.",
           }),
-        {
-          type: "error",
-        },
       );
+      notify(message, { type: "error", messageArgs: args });
     },
   });
   const onSubmit: SubmitHandler<SalesFormData> = async (data) => {

@@ -43,7 +43,11 @@ export const AddTask = ({
   const translate = useTranslate();
   const contact = useRecordContext();
   const [open, setOpen] = useState(false);
+  // Set once per opening: a new due_date on each render would make ra-core
+  // reset the form, wiping what the user already typed.
+  const [dueDate, setDueDate] = useState<string>();
   const handleOpen = () => {
+    setDueDate(new Date().toISOString());
     setOpen(true);
   };
   const getContactRepresentation = useGetRecordRepresentation("contacts");
@@ -71,18 +75,18 @@ export const AddTask = ({
       {display === "icon" ? (
         <TooltipProvider>
           <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="p-2 cursor-pointer"
-                onClick={handleOpen}
-                // The tooltip is visual only; without this the button is an
-                // unlabelled icon to a screen reader (and to any test).
-                aria-label={translate("resources.tasks.action.create")}
-              >
-                <Plus className="w-4 h-4" aria-hidden />
-              </Button>
+            <TooltipTrigger
+              render={
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="p-2 cursor-pointer"
+                  onClick={handleOpen}
+                  aria-label={translate("resources.tasks.action.create")}
+                />
+              }
+            >
+              <Plus className="w-4 h-4" />
             </TooltipTrigger>
             <TooltipContent>
               {translate("resources.tasks.action.create")}
@@ -108,7 +112,7 @@ export const AddTask = ({
         record={{
           type: "none",
           contact_id: contact?.id,
-          due_date: new Date().toISOString(),
+          due_date: dueDate,
           sales_id: identity.id,
         }}
         mutationOptions={{ onSuccess: handleSuccess }}

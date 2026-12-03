@@ -28,6 +28,7 @@ import {
 import ImageEditorField from "../misc/ImageEditorField";
 import { ShareLinkDialog } from "../misc/ShareLinkDialog";
 import type { CrmDataProvider } from "../providers/types";
+import { getSalesErrorNotification } from "../sales/salesErrorNotification";
 import type { Sale, SalesFormData } from "../types";
 
 export const ProfilePage = () => {
@@ -62,12 +63,13 @@ export const ProfilePage = () => {
         },
       });
     },
-    onError: (_) => {
-      notify("crm.profile.update_error", {
+    onError: (error) => {
+      refetchIdentity();
+      refetchUser();
+      const { message, args } = getSalesErrorNotification(error);
+      notify(message, {
         type: "error",
-        messageArgs: {
-          _: "An error occurred. Please try again",
-        },
+        messageArgs: { ...args, _: "An error occurred. Please try again" },
       });
     },
   });
@@ -255,12 +257,21 @@ const LanguageSelector = () => {
     return null;
   }
 
+  const localeItems = locales.map(({ locale, name }) => ({
+    value: locale,
+    label: name,
+  }));
+
   return (
     <div className="space-y-2">
       <p className="text-xs text-muted-foreground">
         {translate("crm.language")}
       </p>
-      <Select value={locale} onValueChange={setLocale}>
+      <Select
+        value={locale}
+        onValueChange={(value) => value && setLocale(value)}
+        items={localeItems}
+      >
         <SelectTrigger className="w-full">
           <SelectValue />
         </SelectTrigger>

@@ -8,6 +8,7 @@ import {
   useTranslate,
 } from "ra-core";
 import { ReferenceField } from "@/components/admin";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -60,7 +61,7 @@ export const NoteEditSheet = ({
           )}
         />
       }
-      redirect={(_resource, _id, record) => getRedirectTo(record)}
+      redirect={false}
       open={open}
       onOpenChange={onOpenChange}
       headerActions={
@@ -98,22 +99,19 @@ const NoteEditMenuButton = ({
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="opacity-70 transition-opacity hover:opacity-100 rounded-xs"
-        >
-          <EllipsisVertical className="size-6" />
-          <span className="sr-only">
-            {translate("ra.action.open_menu", { _: "More" })}
-          </span>
-        </button>
+      <DropdownMenuTrigger
+        render={<Button variant="ghost" size="icon" className="rounded-full" />}
+      >
+        <EllipsisVertical className="size-5" />
+        <span className="sr-only">
+          {translate("ra.action.open_menu", { _: "More" })}
+        </span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem
           variant="destructive"
           className="h-12 md:h-8 px-4 md:px-2 text-base md:text-sm"
-          onSelect={onDelete}
+          onClick={onDelete}
         >
           <Trash2 />
           {translate("ra.action.delete")}

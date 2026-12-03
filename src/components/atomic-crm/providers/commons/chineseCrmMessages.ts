@@ -73,13 +73,13 @@ export const chineseCrmMessages = {
         fifty_to_two_hundred_forty_nine_employees: "50-249 人",
         two_hundred_fifty_or_more_employees: "250 人以上",
       },
+      import: {
+        title: "导入公司",
+      },
       autocomplete: {
         create_error: "创建公司时出错",
         create_item: "新建“%{item}”",
         create_label: "输入名称以新建公司",
-      },
-      filters: {
-        only_mine: "仅看我负责的公司",
       },
     },
     contacts: {
@@ -131,20 +131,13 @@ export const chineseCrmMessages = {
       },
       import: {
         title: "导入联系人",
-        button: "导入 CSV",
-        complete:
-          "联系人导入完成。成功导入 %{importCount} 位，失败 %{errorCount} 位",
-        progress:
-          "已导入 %{importCount} / %{rowCount} 位联系人，失败 %{errorCount} 位。",
-        error: "文件导入失败，请确认上传的是有效的 CSV 文件。",
-        imported: "已导入",
-        remaining_time: "预计剩余时间：",
-        running: "正在导入，请不要关闭此页面。",
-        sample_download: "下载 CSV 示例",
-        sample_hint: "这是一份可作为模板使用的 CSV 示例文件",
-        stop: "停止导入",
-        csv_file: "CSV 文件",
-        contacts_label: "位联系人 |||| 位联系人",
+      },
+      autocomplete: {
+        create_item: "新建“%{item}”",
+        create_label: "输入姓名以新建联系人",
+      },
+      show: {
+        error_loading: "加载联系人失败",
       },
       inputs: {
         genders: {
@@ -169,7 +162,8 @@ export const chineseCrmMessages = {
         description: "为所选联系人选择已有标签，或新建一个。",
         empty: "还没有标签。新建一个来为所选联系人打标签。",
         error: "为联系人添加标签失败",
-        noop: "所选联系人已有该标签",
+        removed:
+          "已从 %{smart_count} 位联系人移除标签 |||| 已从 %{smart_count} 位联系人移除标签",
         success:
           "已为 %{smart_count} 位联系人添加标签 |||| 已为 %{smart_count} 位联系人添加标签",
         title: "为联系人添加标签",
@@ -215,11 +209,18 @@ export const chineseCrmMessages = {
         description: "商机描述",
         company_id: "所属公司",
         contact_ids: "相关联系人",
-        category: "商机类型",
+        categories: "商机类型",
         amount: "预算金额",
         expected_closing_date: "预计成交日期",
         stage: "所处阶段",
       },
+      filters: {
+        only_mine: "仅看我负责的商机",
+      },
+      import: {
+        title: "导入商机",
+      },
+      no_closing_date: "未设置成交日期",
       action: {
         back_to_deal: "返回商机",
         create: "新建商机",
@@ -309,6 +310,8 @@ export const chineseCrmMessages = {
         email: "邮箱",
         administrator: "管理员",
         disabled: "已停用",
+        secondary_email: "备用邮箱",
+        secondary_emails: "备用邮箱",
       },
       create: {
         error: "创建用户时出错。",
@@ -370,6 +373,7 @@ export const chineseCrmMessages = {
     },
     tags: {
       name: "标签 |||| 标签",
+      empty: "暂无标签。",
       action: {
         add: "添加标签",
         create: "新建标签",
@@ -429,6 +433,7 @@ export const chineseCrmMessages = {
       welcome_title: "欢迎使用 Leaf CRM",
     },
     common: {
+      account_manager: "客户经理",
       activity: "动态",
       added: "添加了",
       details: "详情",
@@ -484,9 +489,43 @@ export const chineseCrmMessages = {
     image_editor: {
       change: "更换",
       drop_hint: "将文件拖到此处上传，或点击选择文件。",
-      editable_content: "可编辑内容",
       title: "上传并裁剪图片",
       update_image: "更新图片",
+    },
+    data_import: {
+      button: "导入 CSV",
+      complete: "导入完成。成功导入 %{importCount} 条记录，失败 %{errorCount} 条",
+      csv_file: "CSV 文件",
+      error: "文件导入失败，请确认上传的是有效的 CSV 文件。",
+      in_progress: "正在导入…",
+      progress:
+        "已导入 %{importCount} / %{rowCount} 条记录，失败 %{errorCount} 条。",
+      remaining_time: "预计剩余时间：",
+      resource: "数据类型",
+      sample_download: "下载 CSV 示例",
+      sample_hint: "这是一份可作为模板使用的 CSV 示例文件",
+      start: "开始导入",
+      stop: "停止导入",
+      stopped: "导入已停止。成功导入 %{importCount} 条记录，失败 %{errorCount} 条",
+      title: "导入数据",
+    },
+    search: {
+      title: "搜索",
+      placeholder: "搜索联系人、公司、商机、任务和备注…",
+      hint: "请至少输入 %{min} 个字符再搜索",
+      recent_contacts: "最近查看",
+      empty: "未找到结果",
+      error: "搜索暂时不可用，请稍后重试。",
+      untitled_result: "（无标题）",
+      show_more: "显示更多",
+      groups: {
+        contacts: "联系人",
+        companies: "公司",
+        deals: "商机",
+        tasks: "任务",
+        contact_notes: "联系人备注",
+        deal_notes: "商机备注",
+      },
     },
     import: {
       action: {
@@ -563,6 +602,14 @@ export const chineseCrmMessages = {
       label: "CRM 导航",
     },
     profile: {
+      add_secondary_email: "添加邮箱",
+      email_taken: "%{email} 已被其他用户使用",
+      no_secondary_emails: "无",
+      secondary_email_invalid: "%{email} 不是有效的邮箱地址",
+      secondary_email_is_primary: "%{email} 已是您的主邮箱",
+      secondary_email_taken: "%{email} 已被其他用户使用",
+      secondary_emails_help: "您用来发送邮件的其他地址。留空即可移除。",
+      too_many_secondary_emails: "备用邮箱最多只能添加 10 个",
       inbound: {
         description:
           "您可以将邮件发送到系统的收件邮箱，例如把它加入%{field}。系统会自动处理这些邮件，并为对应的联系人添加备注。",

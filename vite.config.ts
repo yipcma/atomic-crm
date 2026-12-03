@@ -68,6 +68,7 @@ export default defineConfig(async () => ({
   },
   resolve: {
     preserveSymlinks: true,
+    dedupe: ["react-router", "react-router-dom"],
     alias: {
       "@": path.resolve(__dirname, "./src"),
     },

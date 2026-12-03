@@ -27,8 +27,11 @@ export const englishCrmMessages = {
         description: "It seems your company list is empty.",
         title: "No companies found",
       },
+      import: {
+        title: "Import companies",
+      },
       field_categories: {
-        contact: "Contact",
+        contact: "Contact details",
         additional_info: "Additional information",
         address: "Address",
         context: "Context",
@@ -56,9 +59,6 @@ export const englishCrmMessages = {
         create_error: "An error occurred while creating the company",
         create_item: "Create %{item}",
         create_label: "Start typing to create a new company",
-      },
-      filters: {
-        only_mine: "Only companies I manage",
       },
     },
     contacts: {
@@ -95,6 +95,10 @@ export const englishCrmMessages = {
         new: "New Contact",
         show: "Show contact",
       },
+      autocomplete: {
+        create_item: "Create %{item}",
+        create_label: "Start typing to create a new contact",
+      },
       background: {
         last_activity_on: "Last activity on %{date}",
         added_on: "Added on %{date}",
@@ -110,21 +114,6 @@ export const englishCrmMessages = {
       },
       import: {
         title: "Import contacts",
-        button: "Import CSV",
-        complete:
-          "Contacts import complete. Imported %{importCount} contacts, with %{errorCount} errors",
-        progress:
-          "Imported %{importCount} / %{rowCount} contacts, with %{errorCount} errors.",
-        error:
-          "Failed to import this file, please make sure your provided a valid CSV file.",
-        imported: "Imported",
-        remaining_time: "Estimated remaining time:",
-        running: "The import is running, please do not close this tab.",
-        sample_download: "Download CSV sample",
-        sample_hint: "Here is a sample CSV file you can use as a template",
-        stop: "Stop import",
-        csv_file: "CSV File",
-        contacts_label: "contact |||| contacts",
       },
       inputs: {
         genders: {
@@ -142,6 +131,9 @@ export const englishCrmMessages = {
         filtered_empty: "No contacts match the current filters.",
         error_loading: "Error loading contacts",
       },
+      show: {
+        error_loading: "Error loading contact",
+      },
       bulk_tag: {
         action: "Tag",
         back: "Back to tags",
@@ -151,7 +143,8 @@ export const englishCrmMessages = {
           "Choose an existing tag or create a new one for the selected contacts.",
         empty: "No tags yet. Create one to tag the selected contacts.",
         error: "Failed to add tag to contacts",
-        noop: "Selected contacts already have this tag",
+        removed:
+          "Tag removed from %{smart_count} contact |||| Tag removed from %{smart_count} contacts",
         success:
           "Tag added to %{smart_count} contact |||| Tag added to %{smart_count} contacts",
         title: "Add tag to contacts",
@@ -198,7 +191,7 @@ export const englishCrmMessages = {
         description: "Description",
         company_id: "Company",
         contact_ids: "Contacts",
-        category: "Category",
+        categories: "Categories",
         amount: "Budget",
         expected_closing_date: "Expected closing date",
         stage: "Stage",
@@ -210,6 +203,9 @@ export const englishCrmMessages = {
       },
       field_categories: {
         misc: "Misc",
+      },
+      filters: {
+        only_mine: "Only deals I manage",
       },
       archived: {
         action: "Archive",
@@ -233,7 +229,11 @@ export const englishCrmMessages = {
         description: "It seems your deal list is empty.",
         title: "No deals found",
       },
+      import: {
+        title: "Import deals",
+      },
       invalid_date: "Invalid date",
+      no_closing_date: "No closing date",
     },
     notes: {
       name: "Note |||| Notes",
@@ -290,6 +290,8 @@ export const englishCrmMessages = {
         first_name: "First name",
         last_name: "Last name",
         email: "Email",
+        secondary_email: "Secondary email",
+        secondary_emails: "Secondary emails",
         administrator: "Admin",
         disabled: "Disabled",
       },
@@ -365,6 +367,7 @@ export const englishCrmMessages = {
         name_label: "Tag name",
         name_placeholder: "Enter tag name",
       },
+      empty: "No tags yet.",
     },
   },
   crm: {
@@ -421,6 +424,7 @@ export const englishCrmMessages = {
       welcome_title: "Welcome to Leaf CRM",
     },
     common: {
+      account_manager: "Account manager",
       activity: "Activity",
       added: "added",
       details: "Details",
@@ -470,13 +474,50 @@ export const englishCrmMessages = {
       },
       upcoming_tasks: "Upcoming Tasks",
     },
+    data_import: {
+      button: "Import CSV",
+      complete:
+        "Import complete. Imported %{importCount} records, with %{errorCount} errors",
+      csv_file: "CSV File",
+      error:
+        "Failed to import this file, please make sure you provided a valid CSV file.",
+      in_progress: "Import in progress…",
+      progress:
+        "Imported %{importCount} / %{rowCount} records, with %{errorCount} errors.",
+      remaining_time: "Estimated remaining time:",
+      resource: "Resource",
+      sample_download: "Download CSV sample",
+      sample_hint: "Here is a sample CSV file you can use as a template",
+      start: "Start import",
+      stop: "Stop import",
+      stopped:
+        "Import stopped. Imported %{importCount} records, with %{errorCount} errors",
+      title: "Import data",
+    },
     header: {
-      import_data: "Import data",
+      import_data: "Import from JSON",
+    },
+    search: {
+      title: "Search",
+      placeholder: "Search contacts, companies, deals, tasks and notes...",
+      hint: "Type at least %{min} characters to search",
+      recent_contacts: "Recently viewed",
+      empty: "No result found",
+      error: "Search is unavailable right now. Please try again.",
+      untitled_result: "(no title)",
+      show_more: "Show more",
+      groups: {
+        contacts: "Contacts",
+        companies: "Companies",
+        deals: "Deals",
+        tasks: "Tasks",
+        contact_notes: "Contact notes",
+        deal_notes: "Deal notes",
+      },
     },
     image_editor: {
       change: "Change",
       drop_hint: "Drop a file to upload, or click to select it.",
-      editable_content: "Editable content",
       title: "Upload and resize image",
       update_image: "Update Image",
     },
@@ -505,7 +546,7 @@ export const englishCrmMessages = {
         some_failed: "Some records were not imported.",
         table_caption: "Import status",
       },
-      title: "Import Data",
+      title: "Import from JSON",
     },
     settings: {
       about: "About",
@@ -560,6 +601,16 @@ export const englishCrmMessages = {
       label: "CRM navigation",
     },
     profile: {
+      add_secondary_email: "Add an email",
+      email_taken: "%{email} is already used by another user",
+      no_secondary_emails: "None",
+      secondary_email_invalid: "%{email} is not a valid email address",
+      secondary_email_is_primary: "%{email} is already your main address",
+      secondary_email_taken: "%{email} is already used by another user",
+      too_many_secondary_emails:
+        "You cannot add more than 10 secondary email addresses",
+      secondary_emails_help:
+        "Other addresses you send emails from. Leave one empty to remove it.",
       inbound: {
         description:
           "You can start sending emails to your server's inbound email address, e.g. by adding it to the %{field} field. Atomic CRM will process the emails and add notes to the corresponding contacts.",

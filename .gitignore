@@ -32,6 +32,7 @@ supabase/.temp
 .supabase-e2e/
 
 dist/
+dist-demo/
 /lib/
 .env
 *storybook.log
@@ -48,7 +49,7 @@ supabase/signing_keys.json
 
 .claude/settings.local.json
 
-# Harness scratch (promotion lock; worktrees + test-results also cleaned at SessionEnd)
+# Harness scratch (promotion lock, kept on purpose; worktrees cleaned at SessionEnd)
 .promote.lock
 # Rendered per-session harness board (render-status hook; cleaned at SessionEnd)
 /.harness/

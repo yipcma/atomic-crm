@@ -12,6 +12,12 @@ import {
 } from "../services/salesUser.js";
 import { isEmailEnabled, sendPasswordResetEmail } from "../email.js";
 import { dataRoutes } from "./data.js";
+import {
+  DEFAULT_MAX_RESULTS,
+  SEARCH_RESOURCES,
+  globalSearch,
+  type SearchResourceName,
+} from "../services/globalSearch.js";
 
 function identityFrom(sale: SaleRow, superAdmin: boolean) {
   const avatar =
@@ -147,6 +153,29 @@ protectedRoutes.patch("/update_password", async (c) => {
     }
   }
   return c.json({ data: true, emailed: false, invite_token: inviteToken });
+});
+
+// Search the caller's organization (formerly the "global_search" SQL function).
+protectedRoutes.get("/global_search", async (c) => {
+  const text = (c.req.query("q") ?? "").slice(0, 200);
+  const requested = c.req.query("resources");
+  const resources = requested
+    ? (requested.split(",").filter(Boolean) as SearchResourceName[])
+    : [...SEARCH_RESOURCES];
+  if (resources.some((r) => !SEARCH_RESOURCES.includes(r))) {
+    throw new HTTPException(400, { message: "Unknown search resource" });
+  }
+  const max = Number(c.req.query("max") ?? DEFAULT_MAX_RESULTS);
+  if (!Number.isFinite(max)) {
+    throw new HTTPException(400, { message: "Invalid max" });
+  }
+  const results = await globalSearch(
+    c.get("sale").organization_id,
+    text,
+    resources,
+    max,
+  );
+  return c.json(results);
 });
 
 // Merge two contacts (formerly the "merge_contacts" edge function).

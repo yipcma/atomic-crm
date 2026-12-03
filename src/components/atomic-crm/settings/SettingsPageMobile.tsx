@@ -21,6 +21,7 @@ import {
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { LogOut, Moon, Smartphone, Sun } from "lucide-react";
 import {
+  email,
   Form,
   Translate,
   useAuthProvider,
@@ -33,7 +34,7 @@ import {
   useNotify,
   useTranslate,
 } from "ra-core";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 
 import { MobileContent } from "../layout/MobileContent";
 import MobileHeader from "../layout/MobileHeader";
@@ -41,6 +42,7 @@ import { ChangelogPage } from "../misc/ChangelogPage";
 import ImageEditorField from "../misc/ImageEditorField";
 import { ShareLinkDialog } from "../misc/ShareLinkDialog";
 import type { CrmDataProvider } from "../providers/types";
+import { getSalesErrorNotification } from "../sales/salesErrorNotification";
 import type { SalesFormData } from "../types";
 
 const ChangePasswordButton = () => {
@@ -119,18 +121,18 @@ export const SettingsPageMobile = () => {
         </h1>
       </MobileHeader>
       <MobileContent>
-        <div className="flex flex-col min-h-[calc(100dvh-3.5rem-4.5rem)]">
+        <div className="flex flex-col min-h-[calc(100dvh-4.5rem-6rem)]">
           <div className="space-y-6">
             <ProfileSection />
             <PreferencesSection />
             <AboutSection />
           </div>
 
-          <div className="mt-auto pt-6 space-y-3 mb-4">
+          <div className="mt-auto pt-6 space-y-3">
             <ChangePasswordButton />
             <Button
               variant="destructive"
-              className="w-full text-base h-auto"
+              className="w-full h-12 text-base"
               onClick={() => logout()}
             >
               <LogOut className="size-5 mr-3" />
@@ -144,6 +146,14 @@ export const SettingsPageMobile = () => {
 };
 
 SettingsPageMobile.path = "/settings";
+
+// A bordered list of rows split by separators: ItemGroup's own gap and the
+// separators' margin would leave empty space under every row.
+const SettingsGroup = ({ children }: { children: React.ReactNode }) => (
+  <ItemGroup className="gap-0! rounded-lg border overflow-hidden *:data-[slot=item-separator]:my-0">
+    {children}
+  </ItemGroup>
+);
 
 const SectionLabel = ({ children }: { children: React.ReactNode }) => (
   <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide px-1 mb-1.5">
@@ -162,17 +172,16 @@ const ProfileSection = () => {
   const queryClient = useQueryClient();
 
   const saveField = useCallback(
-    async (field: string, value: string) => {
+    async (field: string, value: string | string[]) => {
       if (!identity || !data) return;
       const current = data[field as keyof typeof data];
-      if (value === current) return;
+      if (JSON.stringify(value) === JSON.stringify(current)) return;
 
       const queryKey = [
         "sales",
         "getOne",
         { id: String(identity.id), meta: undefined },
       ];
-      const previousData = queryClient.getQueryData(queryKey);
       queryClient.setQueryData(queryKey, (old: any) =>
         old ? { ...old, [field]: value } : old,
       );
@@ -184,14 +193,13 @@ const ProfileSection = () => {
         } as SalesFormData);
         refetchIdentity();
         refetchUser();
-        notify("crm.profile.updated", {
-          messageArgs: { _: "Your profile has been updated" },
-        });
-      } catch {
-        queryClient.setQueryData(queryKey, previousData);
-        notify("crm.profile.update_error", {
+      } catch (error) {
+        await refetchUser();
+        refetchIdentity();
+        const { message, args } = getSalesErrorNotification(error);
+        notify(message, {
           type: "error",
-          messageArgs: { _: "An error occurred. Please try again" },
+          messageArgs: { ...args, _: "An error occurred. Please try again" },
         });
       }
     },
@@ -213,9 +221,6 @@ const ProfileSection = () => {
         await dataProvider.salesUpdate(data.id, values);
         refetchIdentity();
         refetchUser();
-        notify("crm.profile.updated", {
-          messageArgs: { _: "Your profile has been updated" },
-        });
       } catch {
         notify("crm.profile.update_error", {
           type: "error",
@@ -233,7 +238,7 @@ const ProfileSection = () => {
       <SectionLabel>
         {translate("crm.profile.title", { _: "Profile" })}
       </SectionLabel>
-      <ItemGroup className="rounded-lg border overflow-hidden">
+      <SettingsGroup>
         <Form record={data}>
           <Item size="sm">
             <ItemContent>
@@ -269,9 +274,77 @@ const ProfileSection = () => {
           label={translate("resources.sales.fields.email")}
           value={data.email ?? ""}
           onSave={(v) => saveField("email", v)}
+          type="email"
         />
-      </ItemGroup>
+
+        <SecondaryEmailRows
+          emails={data.secondary_emails ?? []}
+          onSave={(emails) => saveField("secondary_emails", emails)}
+        />
+      </SettingsGroup>
+      <p className="text-xs text-muted-foreground px-1 mt-1.5">
+        {translate("crm.profile.secondary_emails_help")}
+      </p>
     </div>
+  );
+};
+
+const validateEmail = email();
+
+const SecondaryEmailRows = ({
+  emails,
+  onSave,
+}: {
+  emails: string[];
+  onSave: (emails: string[]) => void;
+}) => {
+  const translate = useTranslate();
+  const notify = useNotify();
+  const label = translate("resources.sales.fields.secondary_email");
+
+  const saveValidated = useCallback(
+    (value: string, nextEmails: string[]) => {
+      if (value && validateEmail(value, {})) {
+        notify("crm.profile.secondary_email_invalid", {
+          type: "error",
+          messageArgs: { email: value },
+        });
+        return;
+      }
+      onSave(nextEmails);
+    },
+    [notify, onSave],
+  );
+
+  return (
+    <>
+      {emails.map((email, index) => (
+        <Fragment key={index}>
+          <ItemSeparator />
+          <InlineEditRow
+            label={`${label} ${index + 1}`}
+            value={email}
+            type="email"
+            onSave={(value) =>
+              saveValidated(
+                value,
+                value
+                  ? emails.map((current, i) => (i === index ? value : current))
+                  : emails.filter((_, i) => i !== index),
+              )
+            }
+          />
+        </Fragment>
+      ))}
+      <ItemSeparator />
+      <InlineEditRow
+        key={`add-${emails.length}`}
+        label={translate("crm.profile.add_secondary_email")}
+        value=""
+        type="email"
+        onSave={(value) => saveValidated(value, [...emails, value])}
+      />
+    </>
   );
 };
 
@@ -279,10 +352,12 @@ const InlineEditRow = ({
   label,
   value,
   onSave,
+  type = "text",
 }: {
   label: string;
   value: string;
   onSave: (value: string) => void;
+  type?: string;
 }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(value);
@@ -336,6 +411,7 @@ const InlineEditRow = ({
         <ItemActions>
           <input
             ref={inputRef}
+            type={type}
             value={editValue}
             onChange={(e) => setEditValue(e.target.value)}
             onBlur={handleSave}
@@ -359,7 +435,7 @@ const InlineEditRow = ({
         </ItemTitle>
       </ItemContent>
       <ItemActions>
-        <span className="text-base">{value}</span>
+        <span className="min-h-6 text-base">{value}</span>
       </ItemActions>
     </Item>
   );
@@ -373,11 +449,11 @@ const PreferencesSection = () => {
       <SectionLabel>
         {translate("crm.settings.preferences", { _: "Preferences" })}
       </SectionLabel>
-      <ItemGroup className="rounded-lg border overflow-hidden">
+      <SettingsGroup>
         <LanguageRow />
         <ItemSeparator />
         <ThemeRow />
-      </ItemGroup>
+      </SettingsGroup>
     </div>
   );
 };
@@ -389,6 +465,11 @@ const LanguageRow = () => {
 
   if (locales.length <= 1) return null;
 
+  const localeItems = locales.map(({ locale, name }) => ({
+    value: locale,
+    label: name,
+  }));
+
   return (
     <Item size="sm">
       <ItemContent>
@@ -397,10 +478,14 @@ const LanguageRow = () => {
         </ItemTitle>
       </ItemContent>
       <ItemActions>
-        <Select value={locale} onValueChange={setLocale}>
+        <Select
+          value={locale}
+          onValueChange={(value) => value && setLocale(value)}
+          items={localeItems}
+        >
           <SelectTrigger
             size="sm"
-            className="w-auto !h-auto py-0 border-none shadow-none"
+            className="w-auto !h-auto py-0 pr-0 border-none shadow-none text-base"
           >
             <SelectValue />
           </SelectTrigger>
@@ -427,13 +512,13 @@ const ThemeRow = () => {
         {translate("crm.theme.label", { _: "Theme" })}
       </ItemTitle>
       <ToggleGroup
-        type="single"
-        value={theme}
-        onValueChange={(value) =>
+        value={theme ? [theme] : []}
+        onValueChange={([value]) =>
           value && setTheme(value as "light" | "dark" | "system")
         }
         size="lg"
         variant="outline"
+        spacing={0}
         className="w-full"
       >
         <ToggleGroupItem
@@ -471,20 +556,22 @@ const AboutSection = () => {
   return (
     <div>
       <SectionLabel>{translate("crm.settings.about")}</SectionLabel>
-      <ItemGroup className="rounded-lg border overflow-hidden">
-        <Item asChild size="sm" className="cursor-pointer">
-          <Link to={ChangelogPage.path}>
-            <ItemContent>
-              <ItemTitle className="font-normal">
-                {translate("crm.changelog.title")}
-              </ItemTitle>
-            </ItemContent>
-            <ItemActions>
-              <ChevronRight className="size-4 text-muted-foreground" />
-            </ItemActions>
-          </Link>
+      <SettingsGroup>
+        <Item
+          size="sm"
+          className="cursor-pointer"
+          render={<Link to={ChangelogPage.path} />}
+        >
+          <ItemContent>
+            <ItemTitle className="font-normal">
+              {translate("crm.changelog.title")}
+            </ItemTitle>
+          </ItemContent>
+          <ItemActions>
+            <ChevronRight className="size-4 text-muted-foreground" />
+          </ItemActions>
         </Item>
-      </ItemGroup>
+      </SettingsGroup>
     </div>
   );
 };

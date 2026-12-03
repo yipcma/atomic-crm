@@ -11,11 +11,14 @@ import type {
   RAFile,
   Sale,
   SalesFormData,
+  SearchResourceName,
+  SearchResult,
   SignUpData,
 } from "../../types";
 import type { ConfigurationContextValue } from "../../root/ConfigurationContext";
 import { apiJson, jsonRequest, setTokens } from "./httpClient";
 import { getIsInitialized } from "./authProvider";
+import { searchDealCategories } from "./searchDealCategories";
 
 // Full-text search: mirror the Supabase provider by turning `q` into an OR of
 // ILIKE conditions over the resource's searchable columns.
@@ -37,7 +40,7 @@ const SEARCH_COLUMNS: Record<string, string[]> = {
     "city",
     "state_abbr",
   ],
-  deals: ["name", "category", "description"],
+  deals: ["name", "description"],
 };
 
 function applyFullTextSearch(
@@ -384,6 +387,22 @@ const getDataProviderWithCustomMethods = () => ({
     return getIsInitialized();
   },
 
+  async globalSearch(
+    query: string,
+    resources: readonly SearchResourceName[],
+    maxResults: number,
+  ): Promise<SearchResult[]> {
+    const params = new URLSearchParams({
+      q: query,
+      resources: resources.join(","),
+      max: String(maxResults),
+    });
+    const { json } = await apiJson<SearchResult[]>(
+      `/api/global_search?${params.toString()}`,
+    );
+    return json ?? [];
+  },
+
   async mergeContacts(sourceId: Identifier, targetId: Identifier) {
     const { json } = await apiJson(
       "/api/merge_contacts",
@@ -432,6 +451,17 @@ const processCompanyLogo = async (params: any) => {
 };
 
 const lifeCycleCallbacks: ResourceCallbacks[] = [
+  {
+    resource: "deals",
+    // Categories are an array, which ilike cannot search: the matching
+    // configured categories are added to the text search as an overlap filter.
+    beforeGetList: async (params, dataProvider) =>
+      searchDealCategories(
+        { ...params, filter: applyFullTextSearch("deals", params.filter) },
+        params.filter?.q,
+        dataProvider,
+      ),
+  },
   {
     resource: "configuration",
     beforeUpdate: async (params) => {

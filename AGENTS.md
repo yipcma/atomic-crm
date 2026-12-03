@@ -55,7 +55,7 @@ make registry-build   # Build Shadcn registry
 - **Data Fetching**: React Query (TanStack Query)
 - **Forms**: React Hook Form
 - **Application Logic**: shadcn-admin-kit + ra-core (react-admin headless)
-- **UI Components**: Shadcn UI + Radix UI
+- **UI Components**: Shadcn UI (`base-vega` style) + Base UI
 - **Styling**: Tailwind CSS v4
 - **Backend**: Supabase (PostgreSQL + REST API + Auth + Storage + Edge Functions)
 - **Testing**: Vitest
@@ -118,6 +118,10 @@ The `src/App.tsx` file renders the `<CRM>` component, which accepts props for do
 - `lightTheme`, `darkTheme`: Theme customization
 - `disableTelemetry`: Opt-out of anonymous usage tracking
 
+#### Runtime Configuration
+
+Deployment settings (Supabase URL and key, inbound email, etc.) are not inlined in the bundle, so one build can be deployed to any environment. The app reads them from `config` (`src/components/atomic-crm/root/config.ts`) from `window._atomicCrmConfig`, set by the `config.js` that `index.html` loads first. `scripts/renderRuntimeConfig.ts` renders that file from the `VITE_*` variables: its Vite plugin serves it in dev and writes it in builds, and deployments overwrite it with `node scripts/renderRuntimeConfig.ts dist/config.js`. Unit tests set `window._atomicCrmConfig` directly. To add a setting, add it to `RuntimeConfig` and to `ENV_KEYS` in that script; don't read `import.meta.env.VITE_*` directly.
+
 #### Database Views
 
 Complex queries are handled via database views to simplify frontend code and reduce HTTP overhead. For example, `contacts_summary` provides aggregated contact data including task counts.
@@ -160,12 +164,13 @@ When modifying contact or company data structures:
 1. Edit the relevant schema file in `supabase/schemas/` (table in `01_tables.sql`, views in `03_views.sql`, etc.)
 2. Generate a migration: `npx supabase db diff --local -f <name>`
 3. Apply it: `npx supabase migration up --local`
-4. Update the sample CSV: `src/components/atomic-crm/contacts/contacts_export.csv`
-5. Update the import function: `src/components/atomic-crm/contacts/useContactImport.tsx`
+4. Update the CSV sample of the resource: `src/components/atomic-crm/contacts/contacts_export.csv`, `src/components/atomic-crm/dataImport/companies_sample.csv` or `src/components/atomic-crm/dataImport/deals_sample.csv`
+5. Update the matching import function: `src/components/atomic-crm/contacts/useContactImport.tsx`, `src/components/atomic-crm/dataImport/useCompanyImport.ts` or `src/components/atomic-crm/dataImport/useDealImport.ts`
 6. If using FakeRest, update data generators in `src/components/atomic-crm/providers/fakerest/dataGenerator/`
 7. Don't forget to update the related view (`contacts_summary`, `companies_summary`) in `03_views.sql`
 8. Don't forget the export functions
 9. Don't forget the contact merge logic
+10. If the new field stores files uploaded to the attachments bucket, add its column to the reference list in `supabase/functions/delete_note_attachments/index.ts`, otherwise a file it shares with a note gets deleted when that note drops it
 
 ### Running with Test Data
 
@@ -173,7 +178,7 @@ Import `test-data/contacts.csv` via the Contacts page → Import button.
 
 ### Git Hooks
 
-- Pre-commit: Automatically runs `make registry-gen` to update `registry.json`
+- Pre-commit: Automatically runs `make registry-gen` to update `registry.json`, then lints and formats the staged files (`eslint --fix`, `prettier --write`). The commit is rejected if ESLint reports errors or warnings.
 
 ### Accessing Local Services During Development
 
@@ -190,4 +195,5 @@ Import `test-data/contacts.csv` via the Contacts page → Import button.
 - Unit tests can be added in the `src/` directory (test files are named `*.test.ts` or `*.test.tsx`)
 - User deletion is not supported to avoid data loss; use account disabling instead
 - Filter operators must be supported by the `supabaseAdapter` when using FakeRest
+- `.npmrc` sets `min-release-age`, so npm refuses a version published too recently: never override it to install a fresher one
 - Optional terse output for solo work: the `concise-dev` style ships at `.claude/styles/concise-dev.md`. To enable it just for yourself, copy it into `.claude/output-styles/` (or `~/.claude/output-styles/`) and run `/output-style concise-dev`, or set `"outputStyle": "concise-dev"` in your own `.claude/settings.local.json`. It is not enabled in the committed `settings.json`.

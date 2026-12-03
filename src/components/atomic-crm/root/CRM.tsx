@@ -308,7 +308,16 @@ const MobileAdmin = (
   return (
     <PersistQueryClientProvider
       client={queryClient}
-      persistOptions={{ persister: mobilePersister }}
+      persistOptions={{
+        persister: mobilePersister,
+        dehydrateOptions: {
+          // Persist successful queries only, except those flagged with
+          // `meta: { persist: false }` (the global search caches one query
+          // per typed term).
+          shouldDehydrateQuery: (query) =>
+            query.state.status === "success" && query.meta?.persist !== false,
+        },
+      }}
     >
       <Admin
         queryClient={queryClient}

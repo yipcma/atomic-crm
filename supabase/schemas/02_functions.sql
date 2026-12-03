@@ -89,16 +89,35 @@ CREATE OR REPLACE FUNCTION "public"."get_domain_favicon"("domain_name" "text") R
     SET "search_path" TO 'public'
     AS $$
 declare domain_status int8;
+declare domain_host text;
+declare favicon_url text;
 
 begin
     if exists (select from favicons_excluded_domains as fav where fav.domain = domain_name) then
         return null;
     end if;
 
-    return concat(
-        'https://favicon.show/',
-        (regexp_matches(domain_name, '^(?:https?:\/\/)?(?:[^@\/\n]+@)?(?:www\.)?([^:\/?\n]+)', 'i'))[1]
-    );
+    domain_host = (regexp_matches(domain_name, '^(?:https?:\/\/)?(?:[^@\/\n]+@)?(?:www\.)?([^:\/?\n]+)', 'i'))[1];
+    if domain_host is null then
+        return null;
+    end if;
+
+    -- Try the favicon.ico of the domain first
+    favicon_url = concat('https://', domain_host, '/favicon.ico');
+    begin
+        perform extensions.http_set_curlopt('CURLOPT_TIMEOUT_MS', '5000');
+        select status from extensions.http_get(favicon_url) into domain_status;
+
+        if domain_status = 200 then
+            return favicon_url;
+        end if;
+    exception
+        when others then
+            null;
+    end;
+
+    -- Fallback to favicon.show
+    return concat('https://favicon.show/', domain_host);
 end;
 $$;
 
@@ -202,6 +221,10 @@ begin
         return new;
     end if;
 
+    if tg_op = 'UPDATE' and new.email_jsonb is not distinct from old.email_jsonb then
+        return new;
+    end if;
+
     select coalesce(jsonb_array_length(new.email_jsonb), 0) into emails_length;
 
     if emails_length = 0 then
@@ -234,6 +257,11 @@ begin
   select count(id) into sales_count
   from public.sales;
 
+  delete from public.user_invitations where user_id = new.id;
+  if sales_count > 0 and not found and not new.is_sso_user then
+    raise exception 'Sign up is not allowed';
+  end if;
+
   insert into public.sales (first_name, last_name, email, user_id, administrator)
   values (
     coalesce(new.raw_user_meta_data ->> 'first_name', new.raw_user_meta_data -> 'custom_claims' ->> 'first_name', 'Pending'),
@@ -243,6 +271,16 @@ begin
     case when sales_count > 0 then FALSE else TRUE end
   );
   return new;
+end;
+$$;
+
+CREATE OR REPLACE FUNCTION "public"."handle_tag_deleted"() RETURNS "trigger"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+begin
+  update public.contacts set tags = array_remove(tags, old.id) where tags @> array[old.id];
+  return old;
 end;
 $$;
 

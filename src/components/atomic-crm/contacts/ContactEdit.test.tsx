@@ -3,7 +3,10 @@ import {
   ContactEditBasic,
   ContactEditWithEmailsAndPhones,
 } from "./ContactEdit.stories";
-import { ContactEditBasic as ContactEditMobileBasic } from "./ContactEdit.mobile.stories";
+import {
+  ContactEditBasic as ContactEditMobileBasic,
+  ContactEditWithEmailsAndPhones as ContactEditMobileWithEmailsAndPhones,
+} from "./ContactEdit.mobile.stories";
 import { page } from "vitest/browser";
 
 describe("ContactEdit", () => {
@@ -142,6 +145,34 @@ describe("ContactEdit", () => {
         }),
       );
     });
+
+    it("clears the email type from the keyboard and with the mouse", async () => {
+      // Arrange: the email type select holds "Work", so its clear button is shown.
+      const screen = await render(<ContactEditWithEmailsAndPhones silent />);
+      await expect
+        .element(screen.getByPlaceholder("Email"))
+        .toHaveValue("ada@example.com");
+      const clearButton = screen
+        .getByRole("button", { name: "Clear value" })
+        .first();
+      await expect.element(clearButton).toBeInTheDocument();
+
+      // Assert: it is a real button, reachable with a keyboard. It used to be a
+      // div[role=button] nested inside the trigger, which no Tab could reach.
+      const element = clearButton.element() as HTMLElement;
+      expect(element.tagName).toBe("BUTTON");
+      element.focus();
+      expect(document.activeElement).toBe(element);
+
+      // Act & assert: pressing it clears the value, so the button goes away with
+      // it. While it sat inside the trigger, Base UI opened the select on the
+      // mousedown and the popup swallowed the rest of the gesture instead.
+      await clearButton.click();
+      // assert on the element, not the locator: the phone row has a clear button
+      // of its own, which the locator would resolve to once this one is gone.
+      await expect.poll(() => element.isConnected).toBe(false);
+      expect(document.querySelector('[data-slot="select-content"]')).toBeNull();
+    });
   });
   describe("mobile", () => {
     beforeAll(() => {
@@ -182,14 +213,9 @@ describe("ContactEdit", () => {
 
       // Submit without filling anything
       await screen.getByRole("button", { name: /^save$/i }).click();
-      await expect
-        .poll(() => screen.getByText("Element updated"))
-        .toBeInTheDocument();
-
-      await screen.getByLabelText("Close toast").click();
+      await expect.poll(() => updateMock.mock.calls.length).toBe(1);
 
       // Verify the transform cleaned up the empty arrays
-      expect(updateMock).toBeCalledTimes(1);
       expect(updateMock).toBeCalledWith(
         expect.anything(),
         expect.objectContaining({
@@ -221,16 +247,7 @@ describe("ContactEdit", () => {
 
       // Leave the phone input empty and submit
       await screen.getByRole("button", { name: /^save$/i }).click();
-      await expect
-        .poll(() => screen.getByText("Element updated"))
-        .toBeInTheDocument();
-
-      await screen.getByLabelText("Close toast").click();
-
-      // Wait for the update call to complete
       await expect.poll(() => updateMock.mock.calls.length).toBe(1);
-
-      expect(updateMock).toBeCalledTimes(1);
 
       expect(updateMock).toBeCalledWith(
         expect.anything(),
@@ -238,6 +255,39 @@ describe("ContactEdit", () => {
           data: expect.objectContaining({
             email_jsonb: [{ email: "ada@example.com", type: "Work" }],
             phone_jsonb: null,
+          }),
+        }),
+      );
+    });
+
+    it("preserves existing email and phone entries on edit on mobile", async () => {
+      const updateMock = vi.fn().mockResolvedValue({ data: {} });
+      const screen = await render(
+        <ContactEditMobileWithEmailsAndPhones
+          silent
+          dataProvider={{ update: updateMock }}
+        />,
+      );
+      await screen.getByRole("button", { name: /edit/i }).click();
+
+      // Wait for existing values to appear
+      const emailInput = screen.getByPlaceholder("Email");
+      await expect.element(emailInput).toHaveValue("ada@example.com");
+
+      const phoneInput = screen.getByPlaceholder("Phone number");
+      await expect.element(phoneInput).toHaveValue("0123456789");
+
+      // Submit without changes
+      await screen.getByRole("button", { name: /^save$/i }).click();
+      await expect.poll(() => updateMock.mock.calls.length).toBe(1);
+
+      // Verify existing data is preserved through the transform
+      expect(updateMock).toBeCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          data: expect.objectContaining({
+            email_jsonb: [{ email: "ada@example.com", type: "Work" }],
+            phone_jsonb: [{ number: "0123456789", type: "Work" }],
           }),
         }),
       );
