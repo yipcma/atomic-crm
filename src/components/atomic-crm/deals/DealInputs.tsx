@@ -62,7 +62,7 @@ const DealLinkedToInputs = () => {
 };
 
 const DealMiscInputs = () => {
-  const { dealStages, dealCategories } = useConfigurationContext();
+  const { dealStages, dealCategories, dealPillars } = useConfigurationContext();
   const translate = useTranslate();
   return (
     <div className="flex flex-col gap-4 flex-1">
@@ -88,7 +88,18 @@ const DealMiscInputs = () => {
         source="expected_closing_date"
         helperText={false}
       />
-      <TextInput source="pillar" helperText={false} />
+      {dealPillars.length > 0 ? (
+        <SelectInput
+          source="pillar"
+          choices={dealPillars}
+          optionText="label"
+          optionValue="value"
+          emptyText="-"
+          helperText={false}
+        />
+      ) : (
+        <TextInput source="pillar" helperText={false} />
+      )}
       <BooleanInput source="confidential" helperText={false} />
       <SelectInput
         source="stage"

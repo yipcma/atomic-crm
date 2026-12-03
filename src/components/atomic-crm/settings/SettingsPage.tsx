@@ -27,6 +27,8 @@ import {
   type ConfigurationContextValue,
 } from "../root/ConfigurationContext";
 import { defaultConfiguration } from "../root/defaultConfiguration";
+import { SettingsMission } from "./SettingsMission";
+import { gateMapToRules, gateRulesToMap } from "./stageGateRules";
 import { SettingsTags } from "./SettingsTags";
 
 const SECTIONS = [
@@ -41,6 +43,7 @@ const SECTIONS = [
     fallback: "Companies",
   },
   { id: "deals", label: "resources.deals.name", fallback: "Deals" },
+  { id: "mission", label: "crm.settings.mission.title", fallback: "Mission" },
   { id: "notes", label: "resources.notes.name", fallback: "Notes" },
   { id: "tasks", label: "resources.tasks.name", fallback: "Tasks" },
   { id: "tags", label: "resources.tags.name", fallback: "Tags" },
@@ -124,6 +127,8 @@ const transformFormValues = (data: Record<string, any>) => ({
     currency: data.currency,
     companySectors: ensureValues(data.companySectors),
     dealCategories: ensureValues(data.dealCategories),
+    dealPillars: ensureValues(data.dealPillars),
+    stageGates: gateRulesToMap(data.stageGateRules),
     taskTypes: ensureValues(data.taskTypes),
     dealStages: ensureValues(data.dealStages),
     dealPipelineStatuses: data.dealPipelineStatuses,
@@ -172,6 +177,8 @@ const SettingsForm = () => {
       currency: config.currency,
       companySectors: config.companySectors,
       dealCategories: config.dealCategories,
+      dealPillars: config.dealPillars,
+      stageGateRules: gateMapToRules(config.stageGates),
       taskTypes: config.taskTypes,
       dealStages: config.dealStages,
       dealPipelineStatuses: config.dealPipelineStatuses,
@@ -224,6 +231,12 @@ const SettingsFormFields = () => {
         validating: translate("crm.settings.validation.validating"),
       }),
     [deals, stageDisplayName, translate],
+  );
+
+  const validateDealPillars = useCallback(
+    (pillars: { value: string; label: string }[] | undefined) =>
+      validateItemsInUse(pillars, deals, "pillar", "pillars"),
+    [deals],
   );
 
   const validateDealCategories = useCallback(
@@ -423,6 +436,8 @@ const SettingsFormFields = () => {
             </ArrayInput>
           </CardContent>
         </Card>
+
+        <SettingsMission validatePillars={validateDealPillars} />
 
         {/* Notes */}
         <Card id="notes">

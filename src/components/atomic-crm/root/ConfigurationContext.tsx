@@ -10,6 +10,9 @@ export interface ConfigurationContextValue {
   companySectors: LabeledValue[];
   currency: string;
   dealCategories: LabeledValue[];
+  dealPillars: LabeledValue[];
+  /** Deal fields that must be filled before a deal can enter a stage. */
+  stageGates: Record<string, string[]>;
   dealPipelineStatuses: string[];
   dealStages: DealStage[];
   noteStatuses: NoteStatus[];

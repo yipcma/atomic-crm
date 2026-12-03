@@ -156,6 +156,8 @@ export const CRM = ({
         companySectors,
         currency,
         dealCategories,
+        dealPillars: [],
+        stageGates: {},
         dealPipelineStatuses,
         dealStages,
         noteStatuses,
